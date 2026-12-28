@@ -156,13 +156,15 @@ describe('a broadcast whose answer is lost', () => {
   /** What a node says when the transaction arrives. */
   let onArrival: (id: number) => Response;
   let expiration = '';
+  /** The time of the last block a node knows, when it is not the device's. */
+  let nodeTime: string | undefined;
   const taken: string[] = [];
 
   beforeEach(() => {
     // Not the zone of the chain, whose times do not name theirs.
     vi.stubEnv('TZ', 'Asia/Kolkata');
     vi.useFakeTimers({ now: Date.parse('2026-12-24T12:00:00Z') });
-    status = undefined;
+    status = nodeTime = undefined;
     taken.length = 0;
     onArrival = () => {
       throw new DOMException('The operation timed out.', 'TimeoutError');
@@ -183,7 +185,7 @@ describe('a broadcast whose answer is lost', () => {
       return answer({
         head_block_number: 100_000_000,
         head_block_id: '05f5e1000123456789abcdef0123456789abcdef',
-        time: new Date().toISOString().slice(0, 19),
+        time: nodeTime ?? new Date().toISOString().slice(0, 19),
         last_irreversible_block_num: 99_999_990,
       });
     });
@@ -242,6 +244,8 @@ describe('a broadcast whose answer is lost', () => {
     const outcome = await send();
     expect(outcome).toBeInstanceOf(UnclearOutcome);
     expect(outcome.id).toMatch(/^\w{40}$/);
+    // The words of the browser are no answer of a node.
+    expect(outcome.answer).toBeUndefined();
     const settle = async () => {
       const settled = outcome.settle();
       await vi.advanceTimersByTimeAsync(60_000);
@@ -288,12 +292,35 @@ describe('a broadcast whose answer is lost', () => {
 
   it('believes the chain, not a node that is behind', async () => {
     // The first one took it; the next one does not know yet that there is money.
-    onArrival = refused(-32003, 'Assert Exception:balance >= amount: no funds');
-    status = 'within_mempool';
+    onArrival = () => {
+      onArrival = refused(-32003, 'Assert Exception:balance >= amount: nil');
+      return new Response('Bad gateway', { status: 502 });
+    };
+    status = 'unknown';
+    setTimeout(() => {
+      status = 'within_mempool';
+    }, 2_500);
     setTimeout(() => {
       status = 'within_reversible_block';
-    }, 4_000);
+    }, 9_000);
     expect(await send()).toEqual({ id: expect.stringMatching(/^\w{40}$/) });
+  });
+
+  it('believes a refusal when nobody knows the transaction either', async () => {
+    onArrival = () => {
+      onArrival = refused(-32003, 'Assert Exception:balance >= amount: nil');
+      return new Response('Bad gateway', { status: 502 });
+    };
+    status = 'unknown';
+    const before = Date.now();
+    let at = 0;
+    const sent = broadcastOperations(pay, wif, 'alice').catch((error) => {
+      at = Date.now();
+      return error;
+    });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect((await sent).message).toMatch(/nil/);
+    expect(at - before).toBeLessThan(12_000);
   });
 
   it('is unclear when a node broke down on it instead of refusing it', async () => {
@@ -402,12 +429,23 @@ describe('a broadcast whose answer is lost', () => {
     expect(taken).toEqual([]);
   });
 
+  it('does not take one clock for the other', async () => {
+    onArrival = refused(-32602, 'Unable to parse endpoint data.');
+    // A node that is two hours behind, then a device that is two days behind.
+    nodeTime = '2026-12-24T10:00:00';
+    expect(await approve('2026-12-25T11:00:00')).toBeInstanceOf(UnclearOutcome);
+    vi.setSystemTime('2026-12-22T12:00:00Z');
+    nodeTime = '2026-12-24T12:00:00';
+    expect(await approve('2026-12-25T11:00:00')).toBeInstanceOf(UnclearOutcome);
+  });
+
   it('is a success when what a link brought is on chain already', async () => {
     // Approved, and approved again later on from the same link.
     status = 'within_irreversible_block';
-    expect(await approve('2026-12-24T11:59:59')).toEqual({
-      id: expect.stringMatching(/^\w{40}$/),
-    });
+    const expiration = '2026-12-24T11:59:59';
+    const { id } = await signOperations(pay, wif, 'alice', link(expiration));
+    expect(id).toMatch(/^\w{40}$/);
+    expect(await approve(expiration)).toEqual({ id });
     expect(taken).toEqual([]);
   });
 

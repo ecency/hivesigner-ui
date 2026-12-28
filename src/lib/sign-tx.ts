@@ -6,7 +6,12 @@
 // time. ref_block_num / ref_block_prefix / expiration are filled by the SDK's
 // Transaction.addOperation (it fetches dynamic global properties via the
 // failover callRPC), so this module does not touch them.
-import { PrivateKey, RPCError, Transaction } from '@ecency/sdk/hive';
+import {
+  nodeCallCounts,
+  PrivateKey,
+  RPCError,
+  Transaction,
+} from '@ecency/sdk/hive';
 import i18n from '@/i18n';
 import { getDynamicGlobalProperties } from './hive';
 import type { Operation, UnresolvedTx } from './hive-uri';
@@ -211,6 +216,10 @@ async function statusOf(tx: Transaction): Promise<string> {
   }
 }
 
+/** Requests that a node did not answer well, since the page was opened. */
+const failures = () =>
+  Object.values(nodeCallCounts()).reduce((sum, { failed }) => sum + failed, 0);
+
 async function lookUp(tx: Transaction): Promise<Settled> {
   const status = await statusOf(tx);
   if (/^within_.*_block$/.test(status)) return 'included';
@@ -252,6 +261,7 @@ export async function broadcastOperations(
   }
   tx.sign(PrivateKey.fromString(wif));
   const until = Date.now() + LONGEST_WAIT_MS;
+  const failuresBefore = failures();
   try {
     const result = (await Promise.race([tx.broadcast(), patience()])) as {
       id?: string;
@@ -265,9 +275,18 @@ export async function broadcastOperations(
       trxNum: result.trx_num,
     };
   } catch (e) {
-    if (isRefusal(e) || (isTooFarAhead && e instanceof RPCError)) {
-      // A node that is behind can refuse what the one before it took.
-      if (!/^within_/.test(await statusOf(tx))) throw e;
+    // No node takes one that is too far ahead, whatever became of the answers.
+    if (isRefusal(e) || isTooFarAhead) {
+      if (failures() === failuresBefore) throw e;
+      // A node that is behind can refuse what the one before it took and gave no
+      // answer about: another one knows it within two blocks.
+      const enough = Date.now() + 6_000;
+      let status = await statusOf(tx);
+      while (!/^within_/.test(status) && Date.now() < enough) {
+        await new Promise((resolve) => setTimeout(resolve, CHECK_INTERVAL_MS));
+        status = await statusOf(tx);
+      }
+      if (!/^within_/.test(status)) throw e;
     }
     let settled = await lookUp(tx);
     while (settled === 'unknown' && Date.now() < until) {

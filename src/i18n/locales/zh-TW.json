@@ -242,7 +242,7 @@
     "unclear_hint": "交易已送出，但沒有收到回覆。在確認結果之前，請不要再次送出。",
     "check_again": "再次檢查",
     "expired": "交易已過期，未能完成。",
-    "expired_before": "此請求已過期。如果您之前核准過它，請在您的帳戶中查看是否已完成。",
+    "expired_before": "這個請求已過期。如果你之前核准過它，請在你的帳號中查看是否已完成。",
     "error_message": "錯誤訊息",
     "transaction_id": "交易 ID",
     "acts_as": "此操作不是以 {account} 的身分執行，而是以 {actors} 的身分執行。只有在你也管理該帳號時才繼續。",

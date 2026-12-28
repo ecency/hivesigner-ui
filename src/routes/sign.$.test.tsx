@@ -424,9 +424,9 @@ describe('the signing account is visible', () => {
       const checkAgain = await pay();
       settle.mockResolvedValue('expired');
       await checkAgain();
-      expect(await screen.findByRole('alert')).toHaveTextContent(
-        /was not broadcast/i,
-      );
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(/was not broadcast/i);
+      expect(alert).toHaveTextContent(/expired. It did not go through/);
       expect(h.broadcastOperations).toHaveBeenCalledOnce();
       await userEvent.click(screen.getByRole('button', { name: /approve/i }));
       await waitFor(() =>
