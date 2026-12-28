@@ -239,15 +239,17 @@ const SENT_KEY = 'hs_sent';
 
 function sentLinks(): Record<string, number> {
   try {
-    return JSON.parse(localStorage.getItem(SENT_KEY) ?? '{}') ?? {};
+    return { ...JSON.parse(localStorage.getItem(SENT_KEY) ?? '{}') };
   } catch {
     return {};
   }
 }
 
 function keepSent(id: string, expiration: number | null) {
+  // A day longer than a block can take it: the clock of the device may be wrong,
+  // and the chain may not have been asked yet.
   const others = Object.entries(sentLinks()).filter(
-    ([other, end]) => other !== id && end > Date.now(),
+    ([other, end]) => other !== id && end + LONGEST_EXPIRATION_MS > Date.now(),
   );
   const sent = Object.fromEntries(others);
   if (expiration) sent[id] = expiration;
@@ -271,16 +273,29 @@ export async function broadcastOperations(
 ): Promise<BroadcastOutcome> {
   const tx = await buildTx(operations, username, preservedTx);
   const { txId } = tx.digest();
+  // Read each time: another tab can send it meanwhile.
+  const wasSent = () => txId in sentLinks();
+  const unclear = (cause?: unknown) =>
+    new UnclearOutcome(txId, () => lookUp(tx), { cause });
   if (preservedTx) {
     // Asked before anything is sent, as buildTx does for the others: without a
-    // connection, or too late, a failure is just that.
-    const { time } = await getDynamicGlobalProperties();
+    // connection, or too late, a failure is just that. Unless it was sent before.
+    const { time } = await getDynamicGlobalProperties().catch((e) => {
+      throw wasSent() ? unclear(e) : e;
+    });
     const now = chainTime(time);
     const expiration = chainTime(preservedTx.expiration);
     if (expiration <= now) {
       // The same link may have been approved before.
       const settled = await lookUp(tx);
       if (settled === 'included') return { id: txId };
+      // After a day the nodes no longer know: asking again would never end.
+      if (
+        settled === 'unknown' &&
+        wasSent() &&
+        now < expiration + LONGEST_EXPIRATION_MS
+      )
+        throw unclear();
       throw new Error(
         i18n.t(settled === 'expired' ? 'sign.expired' : 'sign.expired_before'),
       );
@@ -291,9 +306,12 @@ export async function broadcastOperations(
       throw new Error('The transaction expires more than 24 hours from now.');
   }
   tx.sign(PrivateKey.fromString(wif));
-  const wasSent = txId in sentLinks();
-  const settle = () => preservedTx && keepSent(txId, null);
-  if (preservedTx) keepSent(txId, chainTime(preservedTx.expiration));
+  const isFirst = !wasSent();
+  // With a fraction of its own, to see that nobody else sent it since.
+  const mine = preservedTx
+    ? chainTime(preservedTx.expiration) + Math.random()
+    : null;
+  if (preservedTx) keepSent(txId, mine);
   // Not the time of day: that can be set meanwhile.
   const until = performance.now() + LONGEST_WAIT_MS;
   const failuresBefore = failures();
@@ -304,7 +322,6 @@ export async function broadcastOperations(
       block_num?: number;
       trx_num?: number;
     };
-    settle();
     return {
       id: result.id ?? result.tx_id ?? txId,
       blockNum: result.block_num,
@@ -315,12 +332,14 @@ export async function broadcastOperations(
       noLongerThan(until - performance.now(), answer);
     // A refusal settles it only when no node was asked before that gave no answer:
     // that one may have taken it, and another one can be behind and not know it.
-    if (isRefusal(e) && failures() === failuresBefore && !wasSent) {
+    if (isRefusal(e) && failures() === failuresBefore && isFirst) {
       // What a link brought may have been sent before. This ends by itself, and
       // is not cut: after a sleep of the page there would be no time left to ask.
       const status = preservedTx ? await statusOf(tx) : '';
-      if (!/^within_/.test(status)) {
-        settle();
+      const isAlone = (sentLinks()[txId] ?? mine) === mine;
+      if (!/^within_/.test(status) && isAlone) {
+        // No node has it.
+        if (preservedTx) keepSent(txId, null);
         throw e;
       }
     }
@@ -333,10 +352,9 @@ export async function broadcastOperations(
       await new Promise((resolve) => setTimeout(resolve, CHECK_INTERVAL_MS));
       settled = await look();
     }
-    if (settled !== 'unknown') settle();
     if (settled === 'included') return { id: txId };
     if (settled === 'expired')
       throw new Error(i18n.t('sign.expired'), { cause: e });
-    throw new UnclearOutcome(txId, () => lookUp(tx), { cause: e });
+    throw unclear(e);
   }
 }

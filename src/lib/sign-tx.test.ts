@@ -683,4 +683,111 @@ describe('a broadcast whose answer is lost', () => {
     vi.mocked(performance.now).mockRestore();
     expect(outcome.message ?? '').not.toMatch(/^Assert Exception/);
   });
+
+  describe('a link that was sent before', () => {
+    const took = (id: number) =>
+      Response.json({ jsonrpc: '2.0', id, result: {} });
+    const refusal = refused(-32003, 'Assert Exception:balance >= amount: nil');
+    const kept = () =>
+      Object.keys(JSON.parse(localStorage.getItem('hs_sent') ?? '{}'));
+
+    it('stays open without a connection, also when another tab sent it meanwhile', async () => {
+      expect(await approve('2026-12-24T13:00:00')).toBeInstanceOf(
+        UnclearOutcome,
+      );
+      const sent = localStorage.getItem('hs_sent') ?? '';
+      vi.stubGlobal('fetch', async () => {
+        localStorage.setItem('hs_sent', sent);
+        throw new TypeError('Failed to fetch');
+      });
+      for (const before of [sent, '{}']) {
+        localStorage.setItem('hs_sent', before);
+        expect(await approve('2026-12-24T13:00:00'), before).toBeInstanceOf(
+          UnclearOutcome,
+        );
+      }
+    });
+
+    it('stays open when a node had taken it and another one refuses it', async () => {
+      onArrival = took;
+      expect(await approve('2026-12-24T13:00:00')).not.toBeInstanceOf(Error);
+      // This one is behind: it knows neither the money nor the transaction.
+      onArrival = refusal;
+      status = 'unknown';
+      expect(await approve('2026-12-24T13:00:00')).toBeInstanceOf(
+        UnclearOutcome,
+      );
+    });
+
+    it('stays open after its expiry until the chain can be asked, for a day', async () => {
+      await approve('2026-12-24T12:00:50');
+      expect(await approve('2026-12-24T12:00:50')).toBeInstanceOf(
+        UnclearOutcome,
+      );
+      const notSent = await approve('2026-12-24T12:00:40');
+      expect(notSent.message).toMatch(/approved it before/);
+      status = 'too_old';
+      vi.setSystemTime('2026-12-25T13:00:00Z');
+      const later = await approve('2026-12-24T12:00:50');
+      expect(later.message).toMatch(/approved it before/);
+    });
+
+    it('is not forgotten because of another one, or of a clock that is ahead', async () => {
+      await approve('2026-12-24T12:30:00');
+      const [first] = kept();
+      expect(first).toMatch(/^\w{40}$/);
+      vi.setSystemTime('2026-12-24T14:00:00Z');
+      nodeTime = '2026-12-24T12:02:00';
+      onArrival = refusal;
+      status = 'unknown';
+      await approve('2026-12-24T12:40:00');
+      expect(kept()).toEqual([first]);
+      vi.setSystemTime('2026-12-25T13:00:00Z');
+      nodeTime = undefined;
+      onArrival = took;
+      await approve('2026-12-25T14:00:00');
+      expect(kept()).toHaveLength(1);
+      expect(kept()).not.toContain(first);
+    });
+
+    it('is open when another tab sends it before a node refuses it here', async () => {
+      status = 'unknown';
+      onArrival = (id) =>
+        new Promise((resolve) =>
+          setTimeout(() => resolve(refusal(id)), 6_000),
+        ) as never;
+      const here = broadcastOperations(
+        pay,
+        wif,
+        'alice',
+        link('2026-12-24T13:00:00'),
+      ).catch((error) => error);
+      await vi.advanceTimersByTimeAsync(1_000);
+      onArrival = () => new Promise<Response>(() => {}) as never;
+      vi.resetModules();
+      const there = await import('./sign-tx');
+      void there
+        .broadcastOperations(pay, wif, 'alice', link('2026-12-24T13:00:00'))
+        .catch(() => {});
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(await here).toBeInstanceOf(UnclearOutcome);
+    });
+  });
+
+  it('sends whatever is in the storage, and without one', async () => {
+    const taken = { id: expect.stringMatching(/^\w{40}$/) };
+    onArrival = (id) => Response.json({ jsonrpc: '2.0', id, result: {} });
+    expect(await send()).toEqual(taken);
+    expect(localStorage.getItem('hs_sent')).toBeNull();
+    for (const kept of ['"text"', '5', 'true', 'null', '[1]', '{']) {
+      localStorage.setItem('hs_sent', kept);
+      expect(await send(), kept).toEqual(taken);
+      expect(await approve('2026-12-24T23:00:00'), kept).toEqual(taken);
+    }
+    const denied = () => {
+      throw new DOMException('denied', 'SecurityError');
+    };
+    vi.stubGlobal('localStorage', { getItem: denied, setItem: denied });
+    expect(await approve('2026-12-24T23:00:00')).toEqual(taken);
+  });
 });
