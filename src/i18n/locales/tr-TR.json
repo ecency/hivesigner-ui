@@ -246,6 +246,7 @@
     "still_unclear": "{time} itibarıyla kontrol edildi. Henüz bilinmiyor.",
     "expired": "İşlemin süresi doldu. İşlem gerçekleşmedi.",
     "expired_before": "Bu isteğin süresi doldu. Daha önce onayladıysanız, gerçekleşip gerçekleşmediğini hesabınızdan kontrol edin.",
+    "expires_too_late": "Bu işlemin süresi şu andan itibaren 24 saatten daha uzun bir süre sonra doluyor. Hive ağı bunu kabul etmez.",
     "error_message": "Hata mesajı",
     "transaction_id": "İşlem kimliği",
     "acts_as": "Bu işlem {account} hesabı adına değil, {actors} adına gerçekleştirilir. Yalnızca o hesabı da siz yönetiyorsanız devam edin.",

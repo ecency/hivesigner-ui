@@ -246,6 +246,7 @@
     "still_unclear": "Gecontroleerd om {time}. Het is nog niet bekend.",
     "expired": "De transactie is verlopen en niet uitgevoerd.",
     "expired_before": "Dit verzoek is verlopen. Als je het al eerder hebt goedgekeurd, kijk dan in je account of het is uitgevoerd.",
+    "expires_too_late": "Deze transactie verloopt pas over meer dan 24 uur. Het Hive-netwerk accepteert dat niet.",
     "error_message": "Foutmelding",
     "transaction_id": "Transactie-ID",
     "acts_as": "Dit verzoek handelt niet namens {account}, maar namens {actors}. Ga alleen door als je dat account beheert.",

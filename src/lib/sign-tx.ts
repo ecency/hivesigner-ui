@@ -353,7 +353,7 @@ export async function broadcastOperations(
     // By both clocks, as a node can be behind. No node would take it now, but one
     // could a moment later.
     if (expiration - Math.max(now, Date.now()) > LONGEST_EXPIRATION_MS)
-      throw new Error('The transaction expires more than 24 hours from now.');
+      throw new Error(i18n.t('sign.expires_too_late'));
   }
   tx.sign(PrivateKey.fromString(wif));
   const isFirst = !wasSent();

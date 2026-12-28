@@ -246,6 +246,7 @@
     "still_unclear": "Verificado às {time}. Ainda não se sabe.",
     "expired": "A transação expirou. Ela não foi realizada.",
     "expired_before": "Esta solicitação expirou. Se você já a aprovou antes, verifique na sua conta se ela foi realizada.",
+    "expires_too_late": "Esta transação expira daqui a mais de 24 horas. A rede Hive não aceita isso.",
     "error_message": "Mensagem de erro",
     "transaction_id": "ID da transação",
     "acts_as": "Esta solicitação não age em nome de {account}, mas em nome de {actors}. Só continue se você administrar essa conta.",

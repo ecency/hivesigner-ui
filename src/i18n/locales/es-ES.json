@@ -246,6 +246,7 @@
     "still_unclear": "Comprobado a las {time}. Todavía no se sabe.",
     "expired": "La transacción caducó. No se realizó.",
     "expired_before": "Esta solicitud ha caducado. Si ya la aprobaste antes, comprueba en tu cuenta si se realizó.",
+    "expires_too_late": "Esta transacción caduca dentro de más de 24 horas. La red Hive no lo acepta.",
     "error_message": "Mensaje de error",
     "transaction_id": "ID de transacción",
     "acts_as": "Esta solicitud no actúa en nombre de {account}, sino en nombre de {actors}. Continúa solo si administras esa cuenta.",

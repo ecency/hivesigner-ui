@@ -248,6 +248,7 @@
     "still_unclear": "Provereno u {time}. Još se ne zna.",
     "expired": "Transakcija je istekla. Nije izvršena.",
     "expired_before": "Ovaj zahtev je istekao. Ako ste ga već ranije odobrili, proverite na svom nalogu da li je izvršen.",
+    "expires_too_late": "Ova transakcija ističe za više od 24 sata. Hive mreža to ne prihvata.",
     "error_message": "Poruka o grešci",
     "transaction_id": "ID transakcije",
     "acts_as": "Ova operacija se ne izvršava u ime naloga {account}, već u ime naloga {actors}. Nastavite samo ako upravljate i tim nalogom.",

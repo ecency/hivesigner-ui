@@ -250,6 +250,7 @@
     "still_unclear": "Sprawdzono o {time}. Jeszcze nie wiadomo.",
     "expired": "Transakcja wygasła. Nie została wykonana.",
     "expired_before": "To żądanie wygasło. Jeśli zostało już wcześniej zatwierdzone, sprawdź na swoim koncie, czy zostało wykonane.",
+    "expires_too_late": "Ta transakcja wygasa za ponad 24 godziny. Sieć Hive tego nie przyjmuje.",
     "error_message": "Komunikat błędu",
     "transaction_id": "Identyfikator transakcji",
     "acts_as": "To żądanie nie działa w imieniu {account}, lecz w imieniu {actors}. Kontynuuj tylko wtedy, gdy zarządzasz także tym kontem.",

@@ -244,6 +244,7 @@
     "still_unclear": "Diperiksa pukul {time}. Belum diketahui.",
     "expired": "Transaksi kedaluwarsa dan tidak diproses.",
     "expired_before": "Permintaan ini sudah kedaluwarsa. Jika Anda pernah menyetujuinya, periksa di akun Anda apakah sudah diproses.",
+    "expires_too_late": "Transaksi ini kedaluwarsa lebih dari 24 jam dari sekarang. Jaringan Hive tidak menerimanya.",
     "error_message": "Pesan kesalahan",
     "transaction_id": "ID transaksi",
     "acts_as": "Permintaan ini tidak bertindak atas nama {account}, melainkan atas nama {actors}. Lanjutkan hanya jika Anda juga mengelola akun tersebut.",

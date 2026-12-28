@@ -244,6 +244,7 @@
     "still_unclear": "已於 {time} 檢查。目前尚不清楚。",
     "expired": "交易已過期，未能完成。",
     "expired_before": "這個請求已過期。如果你之前核准過它，請在你的帳號中查看是否已完成。",
+    "expires_too_late": "這筆交易要在 24 小時以後才過期。Hive 網路不接受這樣的交易。",
     "error_message": "錯誤訊息",
     "transaction_id": "交易 ID",
     "acts_as": "此操作不是以 {account} 的身分執行，而是以 {actors} 的身分執行。只有在你也管理該帳號時才繼續。",

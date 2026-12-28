@@ -244,6 +244,7 @@
     "still_unclear": "已于 {time} 检查。目前尚不清楚。",
     "expired": "交易已过期，未能完成。",
     "expired_before": "此请求已过期。如果您之前批准过它，请在您的账户中查看是否已完成。",
+    "expires_too_late": "此交易将在 24 小时以后才过期。Hive 网络不接受这样的交易。",
     "error_message": "错误信息",
     "transaction_id": "交易 ID",
     "acts_as": "此操作不是以 {account} 的身份执行，而是以 {actors} 的身份执行。只有在您同时管理该账户时才可继续。",

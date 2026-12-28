@@ -244,6 +244,7 @@
     "still_unclear": "Đã kiểm tra lúc {time}. Vẫn chưa biết.",
     "expired": "Giao dịch đã hết hạn và không được thực hiện.",
     "expired_before": "Yêu cầu này đã hết hạn. Nếu trước đây bạn đã phê duyệt, hãy kiểm tra trong tài khoản của bạn xem nó đã được thực hiện chưa.",
+    "expires_too_late": "Giao dịch này hết hạn sau hơn 24 giờ kể từ bây giờ. Mạng Hive không chấp nhận điều đó.",
     "error_message": "Thông báo lỗi",
     "transaction_id": "ID giao dịch",
     "acts_as": "Yêu cầu này không thực hiện thao tác dưới danh nghĩa {account} mà dưới danh nghĩa {actors}. Chỉ tiếp tục nếu bạn cũng quản lý tài khoản đó.",

@@ -1,5 +1,6 @@
 import { PrivateKey, Transaction } from '@ecency/sdk/hive';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import i18n from '@/i18n';
 import type { Operation } from './hive-uri';
 import {
   broadcastOperations,
@@ -520,6 +521,7 @@ describe('a broadcast whose answer is lost', () => {
       const outcome = await Promise.race([sent, 'still waiting']);
       expect(outcome).not.toBeInstanceOf(UnclearOutcome);
       expect(outcome.message).toMatch(/24 hours/);
+      expect(outcome.message).toBe(i18n.t('sign.expires_too_late'));
       vi.setSystemTime('2026-12-24T12:00:00Z');
     }
     expect(taken).toHaveLength(0);
