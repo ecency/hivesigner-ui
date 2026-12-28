@@ -501,6 +501,25 @@ describe('the signing account is visible', () => {
       h.accounts = { selectedAccount: 'alice', unlocked: ['alice'] };
     });
 
+    it('does not show when it asked about an earlier one', async () => {
+      const checkAgain = await pay();
+      settle.mockResolvedValue('unknown');
+      await checkAgain();
+      expect(await screen.findByRole('status')).toHaveTextContent(/Checked at/);
+      settle.mockResolvedValue('expired');
+      await checkAgain();
+      h.broadcastOperations.mockRejectedValueOnce(
+        new UnclearOutcome('beefcafe', settle),
+      );
+      await userEvent.click(
+        await screen.findByRole('button', { name: /approve/i }),
+      );
+      expect(
+        await screen.findByRole('link', { name: /beefcafe/ }),
+      ).toBeVisible();
+      expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    });
+
     it('stays when another account is picked', async () => {
       await pay();
       h.accounts = { selectedAccount: 'bob', unlocked: ['bob'] };

@@ -158,6 +158,8 @@ export class UnclearOutcome extends Error {
   ) {
     super(i18n.t('sign.unclear_hint'), options);
     this.name = 'UnclearOutcome';
+    // Screens without a place of their own for it show the message alone.
+    if (this.answer) this.message += ` ${this.answer}`;
   }
 
   /** What the last node said, when one did. */
@@ -261,7 +263,8 @@ export async function broadcastOperations(
       throw new Error('The transaction expires more than 24 hours from now.');
   }
   tx.sign(PrivateKey.fromString(wif));
-  const until = Date.now() + LONGEST_WAIT_MS;
+  // Not the time of day: that can be set meanwhile.
+  const until = performance.now() + LONGEST_WAIT_MS;
   const failuresBefore = failures();
   try {
     const result = (await noLongerThan(LONGEST_SENDING_MS, tx.broadcast())) as {
@@ -277,19 +280,21 @@ export async function broadcastOperations(
     };
   } catch (e) {
     const inTime = <T>(answer: Promise<T>) =>
-      noLongerThan(until - Date.now(), answer);
+      noLongerThan(until - performance.now(), answer);
     // A refusal settles it only when no node was asked before that gave no answer:
     // that one may have taken it, and another one can be behind and not know it.
     if (isRefusal(e) && failures() === failuresBefore) {
-      // What a link brought may have been sent before.
-      const status = preservedTx
-        ? await inTime(statusOf(tx)).catch(() => '')
-        : '';
+      // What a link brought may have been sent before. This ends by itself, and
+      // is not cut: after a sleep of the page there would be no time left to ask.
+      const status = preservedTx ? await statusOf(tx) : '';
       if (!/^within_/.test(status)) throw e;
     }
     const look = () => inTime(lookUp(tx)).catch((): Settled => 'unknown');
     let settled = await look();
-    while (settled === 'unknown' && Date.now() + CHECK_INTERVAL_MS < until) {
+    while (
+      settled === 'unknown' &&
+      performance.now() + CHECK_INTERVAL_MS < until
+    ) {
       await new Promise((resolve) => setTimeout(resolve, CHECK_INTERVAL_MS));
       settled = await look();
     }

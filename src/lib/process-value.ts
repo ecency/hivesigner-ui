@@ -13,7 +13,8 @@
 import type { OperationField } from './operations';
 
 // Some callers encode the space twice, and it arrives as `+` or `%20`.
-const AMOUNT = /^(\d+(?:\.\d*)?|\.\d+)(?:\s|\+|%20)*(HIVE|HBD|VESTS|HP|STEEM|SBD)$/;
+const AMOUNT =
+  /^(\d+(?:\.\d*)?|\.\d+)(?:\s|\+|%20)*(HIVE|HBD|VESTS|HP|STEEM|SBD)$/;
 /** Links written before 2020 use these. */
 const OLD_NAMES: Record<string, string> = { STEEM: 'HIVE', SBD: 'HBD' };
 

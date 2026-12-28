@@ -553,4 +553,93 @@ describe('a broadcast whose answer is lost', () => {
     expect(expiration).toBe('2026-12-25T11:00:00');
     expect(outcome).toBeInstanceOf(UnclearOutcome);
   });
+
+  it('is open when a node refuses what a link brought and another one still holds it', async () => {
+    // Approved a moment ago from the same link; the money is not in a block yet.
+    onArrival = refused(-32003, 'Assert Exception:balance >= amount: nil');
+    status = 'within_mempool';
+    const outcome = await approve('2026-12-24T13:00:00');
+    expect(outcome).toBeInstanceOf(UnclearOutcome);
+    expect(outcome.answer).toMatch(/balance >= amount/);
+    // The other screens show the message alone.
+    expect(outcome.message).toMatch(/\. .*balance >= amount/);
+  });
+
+  it('is a failure at once when a link is refused and no node knows it', async () => {
+    onArrival = refused(-32003, 'Assert Exception:balance >= amount: nil');
+    status = 'unknown';
+    const sent = broadcastOperations(
+      pay,
+      wif,
+      'alice',
+      link('2026-12-24T13:00:00'),
+    ).catch((error) => error);
+    await vi.advanceTimersByTimeAsync(2_000);
+    const outcome = await Promise.race([sent, 'still waiting']);
+    expect(outcome).not.toBeInstanceOf(UnclearOutcome);
+    expect(outcome.message).toMatch(/balance >= amount/);
+  });
+
+  it('looks for the answer once the time for sending is over', async () => {
+    // Two nodes take it and never answer; the chain has it.
+    onArrival = () => new Promise<Response>(() => {}) as never;
+    setTimeout(() => {
+      status = 'within_reversible_block';
+    }, 37_000);
+    expect(await send()).toEqual({ id: expect.stringMatching(/^\w{40}$/) });
+  });
+
+  it('sends what expires in exactly 24 hours', async () => {
+    onArrival = (id) => Response.json({ jsonrpc: '2.0', id, result: {} });
+    expect(await approve('2026-12-25T12:00:00')).not.toBeInstanceOf(Error);
+    expect(taken).toHaveLength(1);
+  });
+
+  it('ends in time when the clock of the device is put back meanwhile', async () => {
+    const sent = broadcastOperations(pay, wif, 'alice').catch((error) => error);
+    await vi.advanceTimersByTimeAsync(5_000);
+    vi.setSystemTime('2026-12-24T11:00:00Z');
+    await vi.advanceTimersByTimeAsync(45_000);
+    expect(await Promise.race([sent, 'still waiting'])).toBeInstanceOf(
+      UnclearOutcome,
+    );
+  });
+
+  it('asks the chain when the device wakes up', async () => {
+    const real = fetch;
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return real(url, init);
+    });
+    onArrival = () => new Response('Bad gateway', { status: 502 });
+    status = 'unknown';
+    const sent = broadcastOperations(pay, wif, 'alice').catch((error) => error);
+    await vi.advanceTimersByTimeAsync(1_000);
+    vi.setSystemTime('2026-12-24T12:10:00Z');
+    status = 'within_irreversible_block';
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await Promise.race([sent, 'still waiting'])).toEqual({
+      id: expect.stringMatching(/^\w{40}$/),
+    });
+  });
+
+  it('asks about what a link brought also when the page slept before it read the refusal', async () => {
+    const real = fetch;
+    const clock = performance.now.bind(performance);
+    let slept = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => clock() + slept);
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      const answer = await real(url, init);
+      if (/broadcast/.test(String(init.body))) {
+        slept = 600_000;
+        vi.setSystemTime('2026-12-24T12:10:00Z');
+      } else await new Promise((resolve) => setTimeout(resolve, 50));
+      return answer;
+    });
+    onArrival = refused(-32003, 'Assert Exception:balance >= amount: nil');
+    status = 'within_reversible_block';
+    const outcome = await approve('2026-12-24T13:00:00');
+    vi.mocked(performance.now).mockRestore();
+    expect(outcome.message ?? '').not.toMatch(/^Assert Exception/);
+  });
 });
