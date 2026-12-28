@@ -241,7 +241,7 @@
     "success_title": "Transaktion erfolgreich übertragen",
     "failure_title": "Ihre Transaktion wurde nicht übertragen",
     "unclear_title": "Es ist noch nicht bekannt, ob Ihre Transaktion angekommen ist",
-    "unclear_hint": "Sie wurde gesendet, aber es kam keine Antwort. Senden Sie sie nicht erneut, bevor Sie es wissen.",
+    "unclear_hint": "Sie wurde gesendet, aber es kam keine eindeutige Antwort. Senden Sie sie nicht erneut, bevor Sie es wissen.",
     "check_again": "Erneut prüfen",
     "still_unclear": "Geprüft um {time}. Es ist noch nicht bekannt.",
     "expired": "Die Transaktion ist abgelaufen. Sie wurde nicht ausgeführt.",

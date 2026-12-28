@@ -239,7 +239,7 @@
     "success_title": "Transaksi berhasil disiarkan",
     "failure_title": "Transaksi Anda tidak disiarkan",
     "unclear_title": "Belum diketahui apakah transaksi Anda berhasil",
-    "unclear_hint": "Transaksi sudah dikirim, tetapi tidak ada jawaban. Jangan kirim lagi sebelum Anda mengetahuinya.",
+    "unclear_hint": "Transaksi sudah dikirim, tetapi tidak ada jawaban yang jelas. Jangan kirim lagi sebelum Anda mengetahuinya.",
     "check_again": "Periksa lagi",
     "still_unclear": "Diperiksa pukul {time}. Belum diketahui.",
     "expired": "Transaksi kedaluwarsa dan tidak diproses.",

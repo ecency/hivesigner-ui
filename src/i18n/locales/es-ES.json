@@ -241,7 +241,7 @@
     "success_title": "Transacción transmitida correctamente",
     "failure_title": "Tu transacción no se ha transmitido",
     "unclear_title": "Todavía no se sabe si tu transacción se ha realizado",
-    "unclear_hint": "Se envió, pero no llegó ninguna respuesta. No la envíes de nuevo antes de saberlo.",
+    "unclear_hint": "Se envió, pero no llegó ninguna respuesta clara. No la envíes de nuevo antes de saberlo.",
     "check_again": "Comprobar de nuevo",
     "still_unclear": "Comprobado a las {time}. Todavía no se sabe.",
     "expired": "La transacción caducó. No se realizó.",

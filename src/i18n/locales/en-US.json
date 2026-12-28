@@ -241,7 +241,7 @@
     "success_title": "Transaction broadcast successfully",
     "failure_title": "Your transaction was not broadcast",
     "unclear_title": "It is not known yet whether your transaction went through",
-    "unclear_hint": "It was sent, but no answer came back. Do not send it again before you know.",
+    "unclear_hint": "It was sent, but no clear answer came back. Do not send it again before you know.",
     "check_again": "Check again",
     "still_unclear": "Checked at {time}. It is not known yet.",
     "expired": "The transaction expired. It did not go through.",

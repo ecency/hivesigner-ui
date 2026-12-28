@@ -241,7 +241,7 @@
     "success_title": "Transação transmitida com sucesso",
     "failure_title": "Sua transação não foi transmitida",
     "unclear_title": "Ainda não se sabe se a sua transação foi concluída",
-    "unclear_hint": "Ela foi enviada, mas nenhuma resposta chegou. Não a envie de novo antes de saber.",
+    "unclear_hint": "Ela foi enviada, mas nenhuma resposta clara chegou. Não a envie de novo antes de saber.",
     "check_again": "Verificar novamente",
     "still_unclear": "Verificado às {time}. Ainda não se sabe.",
     "expired": "A transação expirou. Ela não foi realizada.",

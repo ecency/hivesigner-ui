@@ -241,7 +241,7 @@
     "success_title": "Tranzaksiya tarmoqqa muvaffaqiyatli yuborildi",
     "failure_title": "Tranzaksiyangiz tarmoqqa yuborilmadi",
     "unclear_title": "Tranzaksiyangiz oʻtgan-oʻtmagani hali maʼlum emas",
-    "unclear_hint": "U yuborildi, lekin javob kelmadi. Aniq bilmaguningizcha uni qayta yubormang.",
+    "unclear_hint": "U yuborildi, lekin aniq javob kelmadi. Aniq bilmaguningizcha uni qayta yubormang.",
     "check_again": "Qayta tekshirish",
     "still_unclear": "{time} da tekshirildi. Hali maʼlum emas.",
     "expired": "Tranzaksiya muddati tugadi. U amalga oshmadi.",

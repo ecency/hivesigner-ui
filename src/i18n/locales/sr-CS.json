@@ -243,7 +243,7 @@
     "success_title": "Transakcija je uspešno emitovana",
     "failure_title": "Vaša transakcija nije emitovana",
     "unclear_title": "Još se ne zna da li je vaša transakcija prošla",
-    "unclear_hint": "Poslata je, ali odgovor nije stigao. Ne šaljite je ponovo dok to ne saznate.",
+    "unclear_hint": "Poslata je, ali jasan odgovor nije stigao. Ne šaljite je ponovo dok to ne saznate.",
     "check_again": "Proveri ponovo",
     "still_unclear": "Provereno u {time}. Još se ne zna.",
     "expired": "Transakcija je istekla. Nije izvršena.",

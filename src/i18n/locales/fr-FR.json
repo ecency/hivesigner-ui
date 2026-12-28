@@ -241,7 +241,7 @@
     "success_title": "Transaction diffusée avec succès",
     "failure_title": "Votre transaction n’a pas été diffusée",
     "unclear_title": "On ne sait pas encore si votre transaction est passée",
-    "unclear_hint": "Elle a été envoyée, mais aucune réponse n’est arrivée. Ne la renvoyez pas avant de le savoir.",
+    "unclear_hint": "Elle a été envoyée, mais aucune réponse claire n’est arrivée. Ne la renvoyez pas avant de le savoir.",
     "check_again": "Vérifier à nouveau",
     "still_unclear": "Vérifié à {time}. On ne le sait pas encore.",
     "expired": "La transaction a expiré. Elle n'a pas été effectuée.",

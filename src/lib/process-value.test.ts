@@ -178,6 +178,13 @@ describe('processValue — integers stay inside the range the chain serializes',
       expect(() => processValue(amount, bad, 1), bad).toThrow(/amount/);
     }
   });
+  it('does not take long over a long one', () => {
+    const before = performance.now();
+    expect(() =>
+      processValue({ type: 'amount' }, `${'1'.repeat(60_000)} WHIVE`, 1),
+    ).toThrow(/amount/);
+    expect(performance.now() - before).toBeLessThan(1_000);
+  });
   it('holds the amounts inside a field to the same rule', () => {
     const inside = (key: string, amount: unknown) =>
       processValue({ type: 'object' }, { [key]: amount, other: 1 }, 1);

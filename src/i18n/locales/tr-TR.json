@@ -241,7 +241,7 @@
     "success_title": "İşlem ağa başarıyla yayınlandı",
     "failure_title": "İşleminiz ağa yayınlanmadı",
     "unclear_title": "İşleminizin gerçekleşip gerçekleşmediği henüz bilinmiyor",
-    "unclear_hint": "İşlem gönderildi, ancak yanıt gelmedi. Sonucu öğrenmeden tekrar göndermeyin.",
+    "unclear_hint": "İşlem gönderildi, ancak net bir yanıt gelmedi. Sonucu öğrenmeden tekrar göndermeyin.",
     "check_again": "Tekrar kontrol et",
     "still_unclear": "{time} itibarıyla kontrol edildi. Henüz bilinmiyor.",
     "expired": "İşlemin süresi doldu. İşlem gerçekleşmedi.",

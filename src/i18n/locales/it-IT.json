@@ -241,7 +241,7 @@
     "success_title": "Transazione trasmessa con successo",
     "failure_title": "La tua transazione non è stata trasmessa",
     "unclear_title": "Non si sa ancora se la tua transazione è andata a buon fine",
-    "unclear_hint": "È stata inviata, ma non è arrivata alcuna risposta. Non inviarla di nuovo prima di saperlo.",
+    "unclear_hint": "È stata inviata, ma non è arrivata alcuna risposta chiara. Non inviarla di nuovo prima di saperlo.",
     "check_again": "Controlla di nuovo",
     "still_unclear": "Controllato alle {time}. Non si sa ancora.",
     "expired": "La transazione è scaduta. Non è stata eseguita.",

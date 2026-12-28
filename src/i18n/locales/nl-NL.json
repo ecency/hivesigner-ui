@@ -241,7 +241,7 @@
     "success_title": "Transactie succesvol uitgezonden",
     "failure_title": "Je transactie is niet uitgezonden",
     "unclear_title": "Het is nog niet bekend of je transactie is aangekomen",
-    "unclear_hint": "De transactie is verzonden, maar er kwam geen antwoord. Verstuur deze niet opnieuw voordat je het weet.",
+    "unclear_hint": "De transactie is verzonden, maar er kwam geen duidelijk antwoord. Verstuur deze niet opnieuw voordat je het weet.",
     "check_again": "Opnieuw controleren",
     "still_unclear": "Gecontroleerd om {time}. Het is nog niet bekend.",
     "expired": "De transactie is verlopen en niet uitgevoerd.",

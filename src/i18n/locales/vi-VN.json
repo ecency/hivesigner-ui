@@ -239,7 +239,7 @@
     "success_title": "Giao dịch đã được phát lên mạng thành công",
     "failure_title": "Giao dịch của bạn chưa được phát lên mạng",
     "unclear_title": "Chưa biết giao dịch của bạn đã được thực hiện hay chưa",
-    "unclear_hint": "Giao dịch đã được gửi nhưng không có phản hồi. Đừng gửi lại trước khi bạn biết kết quả.",
+    "unclear_hint": "Giao dịch đã được gửi nhưng không có phản hồi rõ ràng. Đừng gửi lại trước khi bạn biết kết quả.",
     "check_again": "Kiểm tra lại",
     "still_unclear": "Đã kiểm tra lúc {time}. Vẫn chưa biết.",
     "expired": "Giao dịch đã hết hạn và không được thực hiện.",
