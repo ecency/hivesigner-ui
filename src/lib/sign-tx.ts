@@ -148,6 +148,11 @@ export class UnclearOutcome extends Error {
     super(i18n.t('sign.unclear_hint'), options);
     this.name = 'UnclearOutcome';
   }
+
+  /** What the last node said, when one did. */
+  get answer(): string | undefined {
+    return this.cause instanceof RPCError ? this.cause.message : undefined;
+  }
 }
 
 /**
@@ -159,6 +164,8 @@ export class UnclearOutcome extends Error {
 const LONGEST_WAIT_MS = 40_000;
 /** A block. */
 const CHECK_INTERVAL_MS = 3_000;
+/** The chain takes nothing that expires later than this. */
+const LONGEST_EXPIRATION_MS = 24 * 3600_000;
 
 function patience(): Promise<never> {
   return new Promise((_, reject) => {
@@ -179,7 +186,7 @@ function isRefusal(error: unknown): boolean {
   return (
     error instanceof RPCError &&
     (error.code === -32003 ||
-      /Assert Exception|missing required|Bad Cast|Parse Error/i.test(
+      /^(Assert Exception|missing required|Bad Cast|Parse Error)/i.test(
         error.message,
       )) &&
     !/(tapos|transaction expiration) exception|could not find/i.test(
@@ -211,15 +218,24 @@ export async function broadcastOperations(
   preservedTx?: UnresolvedTx,
 ): Promise<BroadcastOutcome> {
   const tx = await buildTx(operations, username, preservedTx);
+  const { txId } = tx.digest();
+  let isTooFarAhead = false;
   if (preservedTx) {
     // Asked before anything is sent, as buildTx does for the others: without a
     // connection, or too late, a failure is just that.
     const { time } = await getDynamicGlobalProperties();
-    if (Date.parse(`${preservedTx.expiration}Z`) <= Date.parse(`${time}Z`))
+    const now = Date.parse(`${time}Z`);
+    const expiration = Date.parse(`${preservedTx.expiration}Z`);
+    if (expiration <= now) {
+      // Unless the same link was approved before.
+      if ((await lookUp(tx)) === 'included') return { id: txId };
       throw new Error(i18n.t('sign.expired'));
+    }
+    // By both clocks: a node that is behind is no reason to call it failed.
+    isTooFarAhead =
+      expiration - Math.max(now, Date.now()) > LONGEST_EXPIRATION_MS;
   }
   tx.sign(PrivateKey.fromString(wif));
-  const { txId } = tx.digest();
   const until = Date.now() + LONGEST_WAIT_MS;
   try {
     const result = (await Promise.race([tx.broadcast(), patience()])) as {
@@ -234,7 +250,7 @@ export async function broadcastOperations(
       trxNum: result.trx_num,
     };
   } catch (e) {
-    if (isRefusal(e)) throw e;
+    if (isRefusal(e) || (isTooFarAhead && e instanceof RPCError)) throw e;
     let settled = await lookUp(tx);
     while (settled === 'unknown' && Date.now() < until) {
       await new Promise((resolve) => setTimeout(resolve, CHECK_INTERVAL_MS));

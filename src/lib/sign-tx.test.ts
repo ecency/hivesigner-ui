@@ -287,6 +287,7 @@ describe('a broadcast whose answer is lost', () => {
     for (const breakdown of [
       () => new Response('Bad gateway', { status: 502 }),
       refused(-32603, 'Internal Error'),
+      refused(-32603, 'Internal Error: the answer had a parse error'),
       refused(1000, 'Request Timeout'),
       // Of the gateway before the node, which may have passed it on.
       refused(-32700, 'Unable to send request to endpoint.'),
@@ -346,6 +347,37 @@ describe('a broadcast whose answer is lost', () => {
     expect(await sent).not.toBeInstanceOf(UnclearOutcome);
     expect((await sent).message).toMatch(/expired/);
     expect(taken).toEqual([]);
+  });
+
+  it('is a success when what a link brought is on chain already', async () => {
+    // Approved, and approved again later on from the same link.
+    status = 'within_irreversible_block';
+    const sent = broadcastOperations(
+      pay,
+      wif,
+      'alice',
+      link('2026-12-24T11:59:59'),
+    ).catch((error) => error);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await sent).toEqual({ id: expect.stringMatching(/^\w{40}$/) });
+    expect(taken).toEqual([]);
+  });
+
+  it('is a failure at once when a link expires later than the chain allows', async () => {
+    onArrival = refused(
+      -32003,
+      'transaction expiration exception:trx.expiration <= now + 1 day',
+    );
+    const sent = broadcastOperations(
+      pay,
+      wif,
+      'alice',
+      link('2026-12-25T12:01:00'),
+    ).catch((error) => error);
+    await vi.advanceTimersByTimeAsync(5_000);
+    const outcome = await Promise.race([sent, 'still waiting']);
+    expect(outcome).not.toBeInstanceOf(UnclearOutcome);
+    expect(outcome.message).toMatch(/trx.expiration/);
   });
 
   it('waits for the third node when two do not answer', async () => {

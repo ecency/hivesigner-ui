@@ -79,6 +79,7 @@ vi.mock('@/lib/sign-tx', async (importOriginal) => ({
   broadcastOperations: h.broadcastOperations,
 }));
 
+import { RPCError } from '@ecency/sdk/hive';
 import { UnclearOutcome } from '@/lib/sign-tx';
 import { Route } from './sign.$';
 
@@ -368,7 +369,12 @@ describe('the signing account is visible', () => {
       h.search = { from: 'alice', to: 'bob', amount: '1.000 HIVE' };
       settle.mockReset();
       h.broadcastOperations.mockRejectedValueOnce(
-        new UnclearOutcome('f00dfeed', settle),
+        new UnclearOutcome('f00dfeed', settle, {
+          cause: new RPCError({
+            code: -32003,
+            message: 'tapos exception:trx.ref_block_prefix',
+          }),
+        }),
       );
     });
     let view: ReturnType<typeof render>;
@@ -387,6 +393,11 @@ describe('the signing account is visible', () => {
       return () =>
         user.click(screen.getByRole('button', { name: /check again/i }));
     };
+
+    it('shows what the node said, for who made the link', async () => {
+      await pay();
+      expect(screen.getByText(/trx.ref_block_prefix/)).toBeInTheDocument();
+    });
 
     it('asks the chain, and says that it worked', async () => {
       const checkAgain = await pay();

@@ -347,6 +347,11 @@ function Sign() {
         </div>
         <div className={`${card} text-sm`}>
           {t('sign.transaction_id')}: <TransactionLink id={unclear.id} />
+          {unclear.answer && (
+            <div className="mt-1 break-words" translate="no">
+              {unclear.answer}
+            </div>
+          )}
         </div>
         <button
           type="button"
