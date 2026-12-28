@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentType } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -371,9 +371,10 @@ describe('the signing account is visible', () => {
         new UnclearOutcome('f00dfeed', settle),
       );
     });
+    let view: ReturnType<typeof render>;
     const pay = async () => {
       const user = userEvent.setup();
-      render(<Sign />);
+      view = render(<Sign />);
       await user.click(await screen.findByRole('button', { name: /approve/i }));
       const alert = await screen.findByRole('alert');
       expect(alert).toHaveTextContent(/not known yet/i);
@@ -420,6 +421,62 @@ describe('the signing account is visible', () => {
       await waitFor(() =>
         expect(h.broadcastOperations).toHaveBeenCalledTimes(2),
       );
+    });
+
+    it('asks once at a time, and goes back to the app with a late success', async () => {
+      h.search = { ...h.search, redirect_uri: 'https://app.example/done' };
+      const assign = vi.fn();
+      vi.stubGlobal('location', { ...window.location, assign });
+      const checkAgain = await pay();
+      let land = (_: string) => {};
+      settle.mockImplementation(
+        () =>
+          new Promise((r) => {
+            land = r;
+          }),
+      );
+      await checkAgain();
+      const button = screen.getByRole('button', { name: '…' });
+      expect(button).toBeDisabled();
+      await userEvent.click(button);
+      expect(settle).toHaveBeenCalledOnce();
+      expect(assign).not.toHaveBeenCalled();
+      land('included');
+      await waitFor(() =>
+        expect(assign).toHaveBeenCalledWith(
+          'https://app.example/done?id=f00dfeed',
+        ),
+      );
+      vi.unstubAllGlobals();
+    });
+
+    it('does not pull somebody who left back to the app', async () => {
+      h.search = { ...h.search, redirect_uri: 'https://app.example/done' };
+      const assign = vi.fn();
+      vi.stubGlobal('location', { ...window.location, assign });
+      const checkAgain = await pay();
+      let land = (_: string) => {};
+      settle.mockImplementation(
+        () =>
+          new Promise((r) => {
+            land = r;
+          }),
+      );
+      await checkAgain();
+      cleanup();
+      land('included');
+      await new Promise((r) => setTimeout(r, 20));
+      expect(assign).not.toHaveBeenCalled();
+      vi.unstubAllGlobals();
+    });
+
+    it('stays when another account is picked', async () => {
+      await pay();
+      h.accounts = { selectedAccount: 'bob', unlocked: ['bob'] };
+      view.rerender(<Sign />);
+      expect(screen.getByRole('alert')).toHaveTextContent(/not known yet/i);
+      expect(screen.queryByRole('button', { name: /approve/i })).toBeNull();
+      h.accounts = { selectedAccount: 'alice', unlocked: ['alice'] };
     });
   });
 

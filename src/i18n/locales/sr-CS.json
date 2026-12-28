@@ -245,6 +245,7 @@
     "unclear_title": "Još se ne zna da li je vaša transakcija prošla",
     "unclear_hint": "Poslata je, ali odgovor nije stigao. Ne šaljite je ponovo dok to ne saznate.",
     "check_again": "Proveri ponovo",
+    "expired": "Transakcija je istekla. Nije izvršena.",
     "error_message": "Poruka o grešci",
     "transaction_id": "ID transakcije",
     "acts_as": "Ova operacija se ne izvršava u ime naloga {account}, već u ime naloga {actors}. Nastavite samo ako upravljate i tim nalogom.",

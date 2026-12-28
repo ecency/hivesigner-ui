@@ -33,7 +33,6 @@ import { vestsToSpKey } from '@/lib/query-keys';
 import {
   type BroadcastOutcome,
   broadcastOperations,
-  EXPIRED,
   resolveSigner,
   signOperations,
   UnclearOutcome,
@@ -309,7 +308,7 @@ function Sign() {
     if (settled === 'unknown') return;
     setUnclear(null);
     if (settled === 'included') succeed({ id: open.id }, left);
-    else fail(EXPIRED);
+    else fail(t('sign.expired'));
   }
 
   // The screens below are each a <section>. Keyed apart, React builds the next

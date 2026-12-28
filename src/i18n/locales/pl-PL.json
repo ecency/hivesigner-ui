@@ -247,6 +247,7 @@
     "unclear_title": "Nie wiadomo jeszcze, czy Twoja transakcja została wykonana",
     "unclear_hint": "Została wysłana, ale nie nadeszła odpowiedź. Nie wysyłaj jej ponownie, dopóki tego nie wiesz.",
     "check_again": "Sprawdź ponownie",
+    "expired": "Transakcja wygasła. Nie została wykonana.",
     "error_message": "Komunikat błędu",
     "transaction_id": "Identyfikator transakcji",
     "acts_as": "To żądanie nie działa w imieniu {account}, lecz w imieniu {actors}. Kontynuuj tylko wtedy, gdy zarządzasz także tym kontem.",

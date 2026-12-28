@@ -153,19 +153,26 @@ describe('a broadcast whose answer is lost', () => {
   ];
   /** What the chain tells about a transaction, by its id. */
   let status: string | undefined;
+  /** What a node says when the transaction arrives. */
+  let onArrival: (id: number) => Response;
+  let expiration = '';
   const taken: string[] = [];
 
   beforeEach(() => {
     vi.useFakeTimers({ now: Date.parse('2026-12-24T12:00:00Z') });
     status = undefined;
     taken.length = 0;
+    onArrival = () => {
+      throw new DOMException('The operation timed out.', 'TimeoutError');
+    };
     vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
       const { id, method, params } = JSON.parse(String(init.body));
       const answer = (result: unknown) =>
         Response.json({ jsonrpc: '2.0', id, result });
       if (/broadcast/.test(method)) {
         taken.push(JSON.stringify(params[0].signatures ?? params));
-        throw new DOMException('The operation timed out.', 'TimeoutError');
+        expiration = params[0].expiration;
+        return onArrival(id);
       }
       if (/find_transaction/.test(method)) {
         if (!status) throw new TypeError('Failed to fetch');
@@ -223,6 +230,70 @@ describe('a broadcast whose answer is lost', () => {
     // Known to the node, but in no block yet.
     status = 'within_mempool';
     expect(await settle()).toBe('unknown');
+    status = 'too_old';
+    expect(await settle()).toBe('unknown');
     expect(new Set(taken).size).toBe(1);
+  });
+
+  const refused = (code: number, message: string) => (id: number) =>
+    Response.json({ jsonrpc: '2.0', id, error: { code, message } });
+
+  it('is a failure at once when the chain refuses it', async () => {
+    for (const refusal of [
+      refused(-32003, 'Assert Exception:balance >= amount: no funds'),
+      refused(-32000, 'missing required active authority:Missing Active'),
+      refused(-32602, 'Invalid params: no funds'),
+    ]) {
+      onArrival = refusal;
+      const before = Date.now();
+      let at = 0;
+      const sent = broadcastOperations(pay, wif, 'alice').catch((error) => {
+        at = Date.now();
+        return error;
+      });
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(await sent).not.toBeInstanceOf(UnclearOutcome);
+      expect((await sent).message).toMatch(/no funds|Missing Active/);
+      expect(at - before).toBeLessThan(5_000);
+    }
+  });
+
+  it('is unclear when a node broke down on it instead of refusing it', async () => {
+    for (const breakdown of [
+      () => new Response('Bad gateway', { status: 502 }),
+      refused(-32603, 'Internal Error'),
+      refused(1000, 'Request Timeout'),
+      () => {
+        throw new TypeError('The network connection was lost.');
+      },
+    ]) {
+      onArrival = breakdown;
+      status = undefined;
+      expect(await send()).toBeInstanceOf(UnclearOutcome);
+      status = 'within_reversible_block';
+      expect(await send()).toMatchObject({ id: expect.any(String) });
+    }
+  });
+
+  it('is a failure on a device that is offline: nothing left it', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    onArrival = () => {
+      throw new TypeError('Failed to fetch');
+    };
+    expect((await send()).message).toBe('Failed to fetch');
+  });
+
+  it('does not wait for hours when the link brought a late expiration', async () => {
+    const answer = broadcastOperations(pay, wif, 'alice', {
+      ref_block_num: 1,
+      ref_block_prefix: 2,
+      expiration: '2026-12-25T11:00:00',
+      extensions: [],
+      operations: pay,
+    }).catch((error) => error);
+    await vi.advanceTimersByTimeAsync(45_000);
+    const outcome = await Promise.race([answer, 'still waiting']);
+    expect(expiration).toBe('2026-12-25T11:00:00');
+    expect(outcome).toBeInstanceOf(UnclearOutcome);
   });
 });

@@ -241,6 +241,7 @@
     "unclear_title": "Belum diketahui apakah transaksi Anda berhasil",
     "unclear_hint": "Transaksi sudah dikirim, tetapi tidak ada jawaban. Jangan kirim lagi sebelum Anda mengetahuinya.",
     "check_again": "Periksa lagi",
+    "expired": "Transaksi kedaluwarsa dan tidak diproses.",
     "error_message": "Pesan kesalahan",
     "transaction_id": "ID transaksi",
     "acts_as": "Permintaan ini tidak bertindak atas nama {account}, melainkan atas nama {actors}. Lanjutkan hanya jika Anda juga mengelola akun tersebut.",

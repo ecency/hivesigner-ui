@@ -6,7 +6,8 @@
 // time. ref_block_num / ref_block_prefix / expiration are filled by the SDK's
 // Transaction.addOperation (it fetches dynamic global properties via the
 // failover callRPC), so this module does not touch them.
-import { PrivateKey, Transaction } from '@ecency/sdk/hive';
+import { PrivateKey, RPCError, Transaction } from '@ecency/sdk/hive';
+import i18n from '@/i18n';
 import type { Operation, UnresolvedTx } from './hive-uri';
 
 const SIGNER = /__signer/g;
@@ -143,15 +144,39 @@ export class UnclearOutcome extends Error {
     readonly settle: () => Promise<Settled>,
     options?: ErrorOptions,
   ) {
-    super(
-      'The answer was lost. Check your history before you send it again.',
-      options,
-    );
+    super(i18n.t('sign.unclear_hint'), options);
     this.name = 'UnclearOutcome';
   }
 }
 
-export const EXPIRED = 'The transaction expired. It did not go through.';
+/**
+ * How long somebody watches a button before they reload and pay again. The SDK
+ * goes on: it looks for the transaction until that has expired, which with the
+ * expiration of a /sign/tx link can be a day.
+ */
+const LONGEST_WAIT_MS = 30_000;
+
+function patience(): Promise<never> {
+  return new Promise((_, reject) => {
+    setTimeout(
+      () => reject(new Error('No answer from the nodes.')),
+      LONGEST_WAIT_MS,
+    );
+  });
+}
+
+/**
+ * The chain does not want it, or the node did not read it. Any other answer is
+ * one of a node or gateway that broke down on it, and does not say whether the
+ * transaction had been passed on by then.
+ */
+function isRefusal(error: unknown): boolean {
+  return (
+    error instanceof RPCError &&
+    ([-32003, -32700, -32600, -32601, -32602].includes(error.code) ||
+      /Assert Exception|missing required/i.test(error.message))
+  );
+}
 
 async function lookUp(tx: Transaction): Promise<Settled> {
   try {
@@ -178,8 +203,10 @@ export async function broadcastOperations(
   const tx = await buildTx(operations, username, preservedTx);
   tx.sign(PrivateKey.fromString(wif));
   const { txId } = tx.digest();
+  // Nothing leaves a device that is offline, so then a failure is just that.
+  const isOffline = globalThis.navigator?.onLine === false;
   try {
-    const result = (await tx.broadcast()) as {
+    const result = (await Promise.race([tx.broadcast(), patience()])) as {
       id?: string;
       tx_id?: string;
       block_num?: number;
@@ -191,11 +218,11 @@ export async function broadcastOperations(
       trxNum: result.trx_num,
     };
   } catch (e) {
-    // The SDK looked for the transaction before it gave up with this name.
-    if ((e as Error | undefined)?.name !== 'TimeoutError') throw e;
+    if (isOffline || isRefusal(e)) throw e;
     const settled = await lookUp(tx);
     if (settled === 'included') return { id: txId };
-    if (settled === 'expired') throw new Error(EXPIRED, { cause: e });
+    if (settled === 'expired')
+      throw new Error(i18n.t('sign.expired'), { cause: e });
     throw new UnclearOutcome(txId, () => lookUp(tx), { cause: e });
   }
 }

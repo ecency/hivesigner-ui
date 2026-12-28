@@ -164,6 +164,8 @@ describe('processValue — integers stay inside the range the chain serializes',
       '10abc HIVE',
       '0x10 HIVE',
       '1e3 HIVE',
+      '1.000 hive',
+      '1.000%HIVE',
       '-1.000 HIVE',
       '12.000 WHIVE',
       '5.000 HIVEX',
@@ -175,6 +177,30 @@ describe('processValue — integers stay inside the range the chain serializes',
       expect(() => processValue(amount, bad, 1), bad).toThrow(/amount/);
     }
   });
+  it('holds the amounts inside a field to the same rule', () => {
+    const inside = (key: string, amount: unknown) =>
+      processValue({ type: 'object' }, { [key]: amount, other: 1 }, 1);
+    for (const key of ['base', 'quote', 'account_creation_fee']) {
+      for (const bad of [
+        '1,000.000 HBD',
+        '1\u00a0000.000 HBD',
+        '1\u2060000.000 HBD',
+        '1.000 HBD x 1000',
+        1000,
+        null,
+      ]) {
+        expect(() => inside(key, bad), `${key} ${bad}`).toThrow(/amount/);
+      }
+      expect(inside(key, '1000 HBD')).toEqual({
+        [key]: '1000.000 HBD',
+        other: 1,
+      });
+    }
+    expect(inside('memo', '1,000.000 HBD')).toEqual({
+      memo: '1,000.000 HBD',
+      other: 1,
+    });
+  });
   it('still reads the ways an amount is written', () => {
     const amount = { type: 'amount' } as const;
     for (const [written, read] of [
@@ -183,6 +209,9 @@ describe('processValue — integers stay inside the range the chain serializes',
       ['1HIVE', '1.000 HIVE'],
       ['.5 HIVE', '0.500 HIVE'],
       ['5. HIVE', '5.000 HIVE'],
+      // The space, encoded once too often.
+      ['1.000+HIVE', '1.000 HIVE'],
+      ['1.000%20HIVE', '1.000 HIVE'],
       // What a sum of numbers looks like in JavaScript.
       ['0.30000000000000004 HBD', '0.300 HBD'],
       ['3.5  VESTS', '3.500000 VESTS'],

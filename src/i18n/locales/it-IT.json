@@ -243,6 +243,7 @@
     "unclear_title": "Non si sa ancora se la tua transazione è andata a buon fine",
     "unclear_hint": "È stata inviata, ma non è arrivata alcuna risposta. Non inviarla di nuovo prima di saperlo.",
     "check_again": "Controlla di nuovo",
+    "expired": "La transazione è scaduta. Non è stata eseguita.",
     "error_message": "Messaggio di errore",
     "transaction_id": "ID transazione",
     "acts_as": "Questa richiesta non agisce per conto di {account}, ma per conto di {actors}. Continua solo se gestisci quell’account.",

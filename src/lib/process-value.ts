@@ -12,7 +12,8 @@
 // the type the chain will serialize.
 import type { OperationField } from './operations';
 
-const AMOUNT = /^(\d+\.?\d*|\.\d+)\s*(HIVE|HBD|VESTS|HP|STEEM|SBD)$/;
+// Some callers encode the space twice, and it arrives as `+` or `%20`.
+const AMOUNT = /^(\d+\.?\d*|\.\d+)(?:\s|\+|%20)*(HIVE|HBD|VESTS|HP|STEEM|SBD)$/;
 /** Links written before 2020 use these. */
 const OLD_NAMES: Record<string, string> = { STEEM: 'HIVE', SBD: 'HBD' };
 
@@ -106,6 +107,23 @@ function toArray(value: unknown, fieldName?: string): unknown[] {
   throw new Error('expected a list');
 }
 
+/**
+ * The whole text, or nothing: "1,000.000 HIVE" was read as 1 HIVE and
+ * "12.000 WHIVE" as 12 HIVE. A part of an amount is another amount.
+ */
+function toAmount(value: unknown, vestsToSP: number): string {
+  const s = String(value).trim();
+  const [, number, unit] = AMOUNT.exec(s) ?? [];
+  if (!number) throw new Error(`not an amount: ${s}`);
+  const n = Number(number);
+  if (unit === 'VESTS') return `${n.toFixed(6)} VESTS`;
+  if (unit === 'HP') return `${(n / vestsToSP).toFixed(6)} VESTS`;
+  return `${n.toFixed(3)} ${OLD_NAMES[unit] ?? unit}`;
+}
+
+/** The amounts inside `object` fields: exchange_rate, and props of a witness. */
+const INNER_AMOUNTS = ['base', 'quote', 'account_creation_fee'];
+
 /** An `object` field: a plain object, or JSON text that parses to one. */
 function toObject(value: unknown): Record<string, unknown> {
   if (isPlainObject(value)) return value;
@@ -162,17 +180,8 @@ export function processValue(
   if (realValue === undefined || realValue === null) return realValue;
 
   switch (type) {
-    case 'amount': {
-      const s = String(realValue).trim();
-      // The whole text, or nothing: "1,000.000 HIVE" was read as 1 HIVE and
-      // "12.000 WHIVE" as 12 HIVE. A part of an amount is another amount.
-      const [, number, unit] = AMOUNT.exec(s) ?? [];
-      if (!number) throw new Error(`not an amount: ${s}`);
-      const n = Number(number);
-      if (unit === 'VESTS') return `${n.toFixed(6)} VESTS`;
-      if (unit === 'HP') return `${(n / vestsToSP).toFixed(6)} VESTS`;
-      return `${n.toFixed(3)} ${OLD_NAMES[unit] ?? unit}`;
-    }
+    case 'amount':
+      return toAmount(realValue, vestsToSP);
     case 'int':
       return toInt(realValue, fieldName);
     case 'bool': {
@@ -191,8 +200,12 @@ export function processValue(
       return String(realValue);
     case 'array':
       return toArray(realValue, fieldName);
-    case 'object':
-      return toObject(realValue);
+    case 'object': {
+      const object = { ...toObject(realValue) };
+      for (const key of INNER_AMOUNTS)
+        if (key in object) object[key] = toAmount(object[key], vestsToSP);
+      return object;
+    }
     case 'json':
       return toJsonText(realValue);
     case 'account':
