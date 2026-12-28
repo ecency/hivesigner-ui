@@ -12,6 +12,10 @@
 // the type the chain will serialize.
 import type { OperationField } from './operations';
 
+const AMOUNT = /^(\d+\.?\d*|\.\d+)\s*(HIVE|HBD|VESTS|HP|STEEM|SBD)$/;
+/** Links written before 2020 use these. */
+const OLD_NAMES: Record<string, string> = { STEEM: 'HIVE', SBD: 'HBD' };
+
 /**
  * The integer range each int field is SERIALIZED into. The SDK's serializer
  * wraps rather than throws, so a value outside its type came back on chain as
@@ -159,17 +163,15 @@ export function processValue(
 
   switch (type) {
     case 'amount': {
-      const s = String(realValue);
-      const n = Number.parseFloat(s);
-      // "abc HIVE" parsed to NaN and the screen read "Send NaN HIVE" over an
-      // enabled Approve; the serializer would have refused it, but the screen
-      // is the contract. Refuse here.
-      if (!Number.isFinite(n)) throw new Error(`not an amount: ${s}`);
-      if (s.includes('VESTS')) return `${n.toFixed(6)} VESTS`;
-      if (s.includes('HP')) return `${(n / vestsToSP).toFixed(6)} VESTS`;
-      if (s.includes('HIVE')) return `${n.toFixed(3)} HIVE`;
-      if (s.includes('HBD')) return `${n.toFixed(3)} HBD`;
-      return s;
+      const s = String(realValue).trim();
+      // The whole text, or nothing: "1,000.000 HIVE" was read as 1 HIVE and
+      // "12.000 WHIVE" as 12 HIVE. A part of an amount is another amount.
+      const [, number, unit] = AMOUNT.exec(s) ?? [];
+      if (!number) throw new Error(`not an amount: ${s}`);
+      const n = Number(number);
+      if (unit === 'VESTS') return `${n.toFixed(6)} VESTS`;
+      if (unit === 'HP') return `${(n / vestsToSP).toFixed(6)} VESTS`;
+      return `${n.toFixed(3)} ${OLD_NAMES[unit] ?? unit}`;
     }
     case 'int':
       return toInt(realValue, fieldName);

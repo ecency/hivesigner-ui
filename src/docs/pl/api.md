@@ -136,14 +136,14 @@ Token publikowania pozwala API rozgłaszać te operacje i żadne inne. W każdej
 | `comment` | `author` |
 | `delete_comment` | `author` |
 | `comment_options` | `author` |
-| `custom_json` | Pierwszym kontem w `required_posting_auths` |
+| `custom_json` | Jedynym kontem w `required_posting_auths` |
 | `claim_reward_balance` | `account` |
 | `account_update2` | `account` |
 
 - **Każda inna operacja** zostaje odrzucona z `invalid_scope`. Token `login` nie pozwala na żadną operację.
 - **Operacja dla innego konta** zostaje odrzucona z `unauthorized_client`. Token rozgłasza wyłącznie w imieniu swojej osoby.
 - **`account_update2`** może zmieniać tylko metadane konta. Operacja z polem `owner`, `active` albo `posting` zostaje odrzucona z `unauthorized_client`.
-- **`custom_json`**: zostaw `required_auths` puste. API podpisuje uprawnieniem do publikowania, więc operacja wymagająca uprawnienia aktywnego zakończy się w sieci niepowodzeniem.
+- **`custom_json`**: zostaw `required_auths` puste. API podpisuje uprawnieniem do publikowania, więc operacja, która wskazuje tam konto, jest odrzucana z `unauthorized_client`.
 
 Przelewy i inne operacje portfela wymagają klucza aktywnego osoby. Wysyłaj je zamiast tego jako [linki podpisu](/docs/sign-links).
 

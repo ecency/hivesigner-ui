@@ -33,8 +33,10 @@ import { vestsToSpKey } from '@/lib/query-keys';
 import {
   type BroadcastOutcome,
   broadcastOperations,
+  EXPIRED,
   resolveSigner,
   signOperations,
+  UnclearOutcome,
 } from '@/lib/sign-tx';
 import { useAccounts } from '@/lib/use-accounts';
 import { useLeaveLatch } from '@/lib/use-leave-latch';
@@ -158,6 +160,23 @@ function redirectToCallback(callback: string, outcome: BroadcastOutcome): void {
   window.location.assign(url);
 }
 
+function TransactionLink({ id }: { id: string }) {
+  return (
+    // This is the one thing on the success screen a user wants to act on, and
+    // with no class it inherited body colour and no underline, so it read as
+    // plain text.
+    <a
+      href={`https://hivexplorer.com/tx/${id}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`${link} ${mono}`}
+    >
+      <span translate="no">{id.slice(0, 12)}</span>
+      <span aria-hidden="true"> &#8599;</span>
+    </a>
+  );
+}
+
 function Sign() {
   const { t } = useTranslation();
   const { _splat } = Route.useParams();
@@ -170,6 +189,9 @@ function Sign() {
   );
   const [outcome, setOutcome] = useState<BroadcastOutcome | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
+  // Sent, and nobody knows whether it arrived.
+  const [unclear, setUnclear] = useState<UnclearOutcome | null>(null);
+  const [isChecking, setIsChecking] = useState(false);
   // The account a failure was for. Another one picked in place (#146) does
   // not inherit it: the screen stays mounted through a switch.
   const [failedFor, setFailedFor] = useState<string | null>(null);
@@ -260,17 +282,37 @@ function Sign() {
             selectedAccount,
             req.preservedTx,
           );
-      setOutcome(result);
-      setStatus('done');
-      if (req.callback && !left()) redirectToCallback(req.callback, result);
+      succeed(result, left);
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : String(e));
       setFailedFor(selectedAccount);
-      setStatus('error');
+      if (e instanceof UnclearOutcome) setUnclear(e);
+      else fail(e instanceof Error ? e.message : String(e));
     }
   }
 
-  // Both screens below are a <section>. Keyed apart, React builds the success
+  function succeed(result: BroadcastOutcome, left: () => boolean) {
+    setOutcome(result);
+    setStatus('done');
+    if (req.callback && !left()) redirectToCallback(req.callback, result);
+  }
+
+  function fail(message: string) {
+    setErrorMsg(message);
+    setStatus('error');
+  }
+
+  async function checkAgain(open: UnclearOutcome) {
+    const left = leave.mark();
+    setIsChecking(true);
+    const settled = await open.settle();
+    setIsChecking(false);
+    if (settled === 'unknown') return;
+    setUnclear(null);
+    if (settled === 'included') succeed({ id: open.id }, left);
+    else fail(EXPIRED);
+  }
+
+  // The screens below are each a <section>. Keyed apart, React builds the next
   // screen fresh instead of reworking the confirm screen's children into it,
   // which removed text a page translator had already replaced and crashed.
   if (status === 'done' && outcome) {
@@ -288,21 +330,33 @@ function Sign() {
           </div>
         ) : (
           <div className={`${card} text-sm`}>
-            {t('sign.transaction_id')}:{' '}
-            {/* This is the one thing on the success screen a user wants to act
-                on, and with no class it inherited body colour and no underline,
-                so it read as plain text. */}
-            <a
-              href={`https://hivexplorer.com/tx/${outcome.id}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`${link} ${mono}`}
-            >
-              <span translate="no">{outcome.id.slice(0, 12)}</span>
-              <span aria-hidden="true"> &#8599;</span>
-            </a>
+            {t('sign.transaction_id')}: <TransactionLink id={outcome.id} />
           </div>
         )}
+      </section>
+    );
+  }
+
+  // Instead of the request: approving it here would send a second transaction
+  // beside one that may be on chain, whichever account is selected by now.
+  if (unclear) {
+    return (
+      <section key="unclear" className={page}>
+        <div role="alert" className={alertWarn}>
+          <div className="font-semibold">{t('sign.unclear_title')}</div>
+          <div className="mt-1">{t('sign.unclear_hint')}</div>
+        </div>
+        <div className={`${card} text-sm`}>
+          {t('sign.transaction_id')}: <TransactionLink id={unclear.id} />
+        </div>
+        <button
+          type="button"
+          onClick={() => checkAgain(unclear)}
+          disabled={isChecking}
+          className={btnPrimary}
+        >
+          {isChecking ? '…' : t('sign.check_again')}
+        </button>
       </section>
     );
   }

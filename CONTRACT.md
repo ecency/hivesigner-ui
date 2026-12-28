@@ -63,6 +63,8 @@ so do it deliberately and say so in the release notes.
   else, an empty operation list, or a field that cannot be coerced to its schema type (an
   integer that is not a number, a malformed amount) is refused with an invalid-request error and
   a Report button, and never signed.
+- An amount is one plain decimal number and one symbol (HIVE, HBD, VESTS, HP, or the old names
+  STEEM and SBD, read as HIVE and HBD). Anything else is refused, never read in part.
 - Amount rendering: VESTS and HP to 6 decimals, HIVE and HBD to 3; HP converts through dynamic
   global properties.
 - Required authority: the one every operation in the transaction needs (`custom_json` needs

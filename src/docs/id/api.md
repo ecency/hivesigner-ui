@@ -136,14 +136,14 @@ Token posting membolehkan API menyiarkan operasi-operasi ini dan tidak yang lain
 | `comment` | `author` |
 | `delete_comment` | `author` |
 | `comment_options` | `author` |
-| `custom_json` | Akun pertama di `required_posting_auths` |
+| `custom_json` | Satu-satunya akun di `required_posting_auths` |
 | `claim_reward_balance` | `account` |
 | `account_update2` | `account` |
 
 - **Operasi lain apa pun** ditolak dengan `invalid_scope`. Token `login` tidak mengizinkan satu operasi pun.
 - **Operasi untuk akun lain** ditolak dengan `unauthorized_client`. Sebuah token hanya pernah menyiarkan untuk orangnya sendiri.
 - **`account_update2`** hanya dapat mengubah metadata akun. Operasi dengan ruas `owner`, `active` atau `posting` ditolak dengan `unauthorized_client`.
-- **`custom_json`**: biarkan `required_auths` kosong. API menandatangani dengan otoritas posting, jadi operasi yang memerlukan otoritas active akan gagal di jaringan.
+- **`custom_json`**: biarkan `required_auths` kosong. API menandatangani dengan otoritas posting, jadi operasi yang menyebut akun di sana ditolak dengan `unauthorized_client`.
 
 Transfer dan operasi dompet lainnya memerlukan kunci active orang itu. Kirimkan semua itu sebagai [tautan tanda tangan](/docs/sign-links) saja.
 

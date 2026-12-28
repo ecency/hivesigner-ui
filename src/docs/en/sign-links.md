@@ -53,7 +53,7 @@ A legacy link holds one operation. Use an encoded link for more than one.
 These rules apply to every form:
 
 - **Defaults.** A field you leave out takes its default. The account that acts (`voter`, `from`, `owner` and similar fields) defaults to the account that signs. A vote's `weight` defaults to `10000` (100%).
-- **Amounts** are a number and a symbol: `1.000 HIVE`, `0.500 HBD` or `100.000000 VESTS`. Hivesigner writes HIVE and HBD with 3 decimals and VESTS with 6.
+- **Amounts** are a number and a symbol: `1.000 HIVE`, `0.500 HBD` or `100.000000 VESTS`. Hivesigner writes HIVE and HBD with 3 decimals and VESTS with 6. Use a point for the decimals and no thousands separators. An amount written in any other way, such as `1,000.000 HIVE`, is refused.
 - **Hive Power.** A field that takes VESTS also accepts an amount in HP, such as `100 HP`. Hivesigner converts it to VESTS at the current rate before the user can approve.
 - **`__signer`** anywhere in a value becomes the name of the account that signs. For example, a follow `custom_json` can name `__signer` as the follower inside its `json`.
 - **Integers** must be whole numbers inside the range the chain accepts, such as `-10000` to `10000` for a vote's `weight`.

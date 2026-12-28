@@ -136,14 +136,14 @@ Ein Posting-Token lässt die API diese Operationen übertragen und keine anderen
 | `comment` | `author` |
 | `delete_comment` | `author` |
 | `comment_options` | `author` |
-| `custom_json` | Das erste Konto in `required_posting_auths` |
+| `custom_json` | Das einzige Konto in `required_posting_auths` |
 | `claim_reward_balance` | `account` |
 | `account_update2` | `account` |
 
 - **Jede andere Operation** wird mit `invalid_scope` abgelehnt. Ein `login`-Token erlaubt überhaupt keine Operation.
 - **Eine Operation für ein anderes Konto** wird mit `unauthorized_client` abgelehnt. Ein Token überträgt immer nur für die eigene Person.
 - **`account_update2`** darf nur die Metadaten des Kontos ändern. Eine Operation mit einem Feld `owner`, `active` oder `posting` wird mit `unauthorized_client` abgelehnt.
-- **`custom_json`**: Lassen Sie `required_auths` leer. Die API signiert mit Posting-Berechtigung, eine Operation, die Active-Berechtigung braucht, scheitert also im Netzwerk.
+- **`custom_json`**: Lassen Sie `required_auths` leer. Die API signiert mit Posting-Berechtigung, eine Operation, die dort ein Konto nennt, wird also mit `unauthorized_client` abgelehnt.
 
 Überweisungen und andere Wallet-Operationen brauchen den Active-Schlüssel der Person. Senden Sie sie stattdessen als [Signaturlinks](/docs/sign-links).
 

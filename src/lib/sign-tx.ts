@@ -130,9 +130,44 @@ export async function signOperations(
   return { id: tx.digest().txId, signature: signatures(tx)[before] };
 }
 
+export type Settled = 'included' | 'expired' | 'unknown';
+
+/**
+ * The transaction left, its answer was lost, and nobody could be asked: it may
+ * be on chain. Whoever says "it failed" here makes the user pay a second time.
+ */
+export class UnclearOutcome extends Error {
+  constructor(
+    readonly id: string,
+    /** Asks the chain once more. */
+    readonly settle: () => Promise<Settled>,
+    options?: ErrorOptions,
+  ) {
+    super(
+      'The answer was lost. Check your history before you send it again.',
+      options,
+    );
+    this.name = 'UnclearOutcome';
+  }
+}
+
+export const EXPIRED = 'The transaction expired. It did not go through.';
+
+async function lookUp(tx: Transaction): Promise<Settled> {
+  try {
+    const status = (await tx.checkStatus())?.status ?? '';
+    if (/^within_.*_block$/.test(status)) return 'included';
+    if (/^expired_/.test(status)) return 'expired';
+  } catch {
+    // Nobody could be asked.
+  }
+  return 'unknown';
+}
+
 /**
  * Build, sign and broadcast the operations through the SDK failover client.
- * `username` resolves `__signer`. Throws the node's error on rejection.
+ * `username` resolves `__signer`. Throws the node's error on rejection, and
+ * UnclearOutcome when nobody knows whether the transaction arrived.
  */
 export async function broadcastOperations(
   operations: Operation[],
@@ -142,15 +177,25 @@ export async function broadcastOperations(
 ): Promise<BroadcastOutcome> {
   const tx = await buildTx(operations, username, preservedTx);
   tx.sign(PrivateKey.fromString(wif));
-  const result = (await tx.broadcast()) as {
-    id?: string;
-    tx_id?: string;
-    block_num?: number;
-    trx_num?: number;
-  };
-  return {
-    id: result.id ?? result.tx_id ?? tx.digest().txId,
-    blockNum: result.block_num,
-    trxNum: result.trx_num,
-  };
+  const { txId } = tx.digest();
+  try {
+    const result = (await tx.broadcast()) as {
+      id?: string;
+      tx_id?: string;
+      block_num?: number;
+      trx_num?: number;
+    };
+    return {
+      id: result.id ?? result.tx_id ?? txId,
+      blockNum: result.block_num,
+      trxNum: result.trx_num,
+    };
+  } catch (e) {
+    // The SDK looked for the transaction before it gave up with this name.
+    if ((e as Error | undefined)?.name !== 'TimeoutError') throw e;
+    const settled = await lookUp(tx);
+    if (settled === 'included') return { id: txId };
+    if (settled === 'expired') throw new Error(EXPIRED, { cause: e });
+    throw new UnclearOutcome(txId, () => lookUp(tx), { cause: e });
+  }
 }

@@ -136,14 +136,14 @@ curl -X POST https://hivesigner.com/api/broadcast \
 | `comment` | `author` |
 | `delete_comment` | `author` |
 | `comment_options` | `author` |
-| `custom_json` | `required_posting_auths` 中的第一個帳號 |
+| `custom_json` | `required_posting_auths` 中的唯一帳號 |
 | `claim_reward_balance` | `account` |
 | `account_update2` | `account` |
 
 - **其他任何操作**都會以 `invalid_scope` 被拒絕。`login` 權杖不允許任何操作。
 - **替別的帳號執行的操作**會以 `unauthorized_client` 被拒絕。權杖只會替它自己的使用者廣播。
 - **`account_update2`** 只能更改帳號的中繼資料。帶有 `owner`、`active` 或 `posting` 欄位的操作會以 `unauthorized_client` 被拒絕。
-- **`custom_json`**：請把 `required_auths` 留空。API 以發文權限簽署，所以需要活躍權限的操作會在網路上失敗。
+- **`custom_json`**：請把 `required_auths` 留空。API 以發文權限簽署，所以在其中寫有帳號的操作會被拒絕，並回傳 `unauthorized_client`。
 
 轉帳和其他錢包操作需要使用者的活躍金鑰。請改以[簽署連結](/docs/sign-links)送出。
 

@@ -136,14 +136,14 @@ Hive 노드가 거래를 받아들이는 즉시 API가 답합니다. `result.id`
 | `comment` | `author` |
 | `delete_comment` | `author` |
 | `comment_options` | `author` |
-| `custom_json` | `required_posting_auths`의 첫 계정 |
+| `custom_json` | `required_posting_auths`의 유일한 계정 |
 | `claim_reward_balance` | `account` |
 | `account_update2` | `account` |
 
 - **그 밖의 작업**은 `invalid_scope`로 거절됩니다. `login` 토큰으로는 어떤 작업도 할 수 없습니다.
 - **다른 계정을 위한 작업**은 `unauthorized_client`로 거절됩니다. 토큰은 언제나 자기 사용자를 위해서만 브로드캐스트합니다.
 - **`account_update2`**로 바꿀 수 있는 것은 계정의 메타데이터뿐입니다. `owner`, `active`, `posting` 필드가 있는 작업은 `unauthorized_client`로 거절됩니다.
-- **`custom_json`**: `required_auths`는 비워 두세요. API는 게시 권한으로 서명하므로, 활성 권한이 필요한 작업은 네트워크에서 실패합니다.
+- **`custom_json`**: `required_auths`는 비워 두세요. API는 게시 권한으로 서명하므로, 여기에 계정을 지정한 작업은 `unauthorized_client`로 거부됩니다.
 
 송금과 그 밖의 지갑 작업에는 사용자의 활성 키가 필요합니다. 그런 작업은 [서명 링크](/docs/sign-links)로 보내세요.
 

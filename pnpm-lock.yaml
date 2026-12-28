@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@ecency/sdk':
-        specifier: ^2.4.10
-        version: 2.4.10(@tanstack/react-query@5.102.8(react@19.3.0))(hivesigner@4.0.0)(react@19.3.0)
+        specifier: ^2.12.5
+        version: 2.12.5(@tanstack/react-query@5.102.8(react@19.3.0))(hivesigner@4.0.0)(react@19.3.0)
       '@noble/ciphers':
         specifier: ^2.4.0
         version: 2.4.0
@@ -268,14 +268,20 @@ packages:
     resolution: {integrity: sha512-Vd/9EVDiu6PPJt9yAh6roZP6El1xHrdvIVGjyBsHR0RYwNHgL7FJPyIIW4fANJNG6FtyZfvlRPpFI4ZM/lubvw==}
     engines: {node: '>=18'}
 
-  '@ecency/sdk@2.4.10':
-    resolution: {integrity: sha512-JF7MEK2D9ovQKWY3A4CfAfLfyfZHFy2hYbassvgX9jBDcVQf5TWdNTLQq9gFKoFuhW3iHYiDLcVdoK8CvJxUTQ==}
+  '@ecency/sdk@2.12.5':
+    resolution: {integrity: sha512-kp8k9lP+MX/ihI2yWIsZYuyw4ChZoWp9cNA1UsHP3f/o+M/BzfTYfglTHAthO7gdi7D2Od5LxXWx+c8z9XHqtQ==}
     peerDependencies:
+      '@solana/web3.js': ^1
       '@tanstack/react-query': '>=5'
+      '@wallet-standard/app': ^1
       hivesigner: ^4.0.0
       react: '>=18'
     peerDependenciesMeta:
+      '@solana/web3.js':
+        optional: true
       '@tanstack/react-query':
+        optional: true
+      '@wallet-standard/app':
         optional: true
       react:
         optional: true
@@ -330,9 +336,17 @@ packages:
     resolution: {integrity: sha512-AnjFn0Jv92laAkvMrghlFZq4qQCIN/4DxFV/eooqtC2YTjB7kBeLMS2T9KJX4Dn+ZVXLOwK0lSgqDtx9gvxtiw==}
     engines: {node: '>= 20.19.0'}
 
+  '@noble/curves@1.9.8':
+    resolution: {integrity: sha512-TguATpochbk7GqXasVogpMFl19U9bflgy5P8XWCo1LXwAieDrKaA4vh5/vkolYqfrdSkqcCfWFxyD4MVGDE+Sg==}
+    engines: {node: ^14.21.3 || >=16}
+
   '@noble/curves@2.4.0':
     resolution: {integrity: sha512-P4/62zrgfH33CneE3Dn4WhJVA22YUU0eR51wKIan4NVRvwsA0YnPTwWGpNbpuacSujmSFLvyzpyuR30+fbq2Ew==}
     engines: {node: '>= 20.19.0'}
+
+  '@noble/hashes@1.8.2':
+    resolution: {integrity: sha512-VikVyIydzTgljeRv24Tm3dC6OlUzV9maz6WNtXgNsXXqSWsLggZ5SiVRjnIOuPIscCxpV/8PszvRW2mpsVgKBA==}
+    engines: {node: ^14.21.3 || >=16}
 
   '@noble/hashes@2.4.0':
     resolution: {integrity: sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==}
@@ -533,8 +547,17 @@ packages:
       webpack-hot-middleware:
         optional: true
 
+  '@scure/base@1.2.6':
+    resolution: {integrity: sha512-g/nm5FgUa//MCj1gV09zTJTaM6KBAHqLN907YVQqf7zC49+DcO4B1so4ZX07Ef10Twr6nuqYEH9GEggFXA4Fmg==}
+
   '@scure/base@2.4.0':
     resolution: {integrity: sha512-thZ1TuJwFwBblOhgsjDKvvGirBxNp+wSvY/DR6tJBJOTDhdAAcHJ8Vbr2eFnqaxeca4+t0i9KBf+uHYGWwZORg==}
+
+  '@scure/bip32@1.7.0':
+    resolution: {integrity: sha512-E4FFX/N3f4B80AKWp5dP6ow+flD1LQZo/w8UnLGYZO674jS6YnYeepycOOksv+vLPSpgN35wgKgy+ybfTb2SMw==}
+
+  '@scure/bip39@1.6.0':
+    resolution: {integrity: sha512-+lF0BbLiJNwVlev4eKelw1WWLaiKXw7sSl8T6FvBlWkdX+94aGJ4o8XjUdlyhTCjd8c+B3KT3JfS8P0bLRNU6A==}
 
   '@sentry/browser-utils@10.74.0':
     resolution: {integrity: sha512-/Rh3WH4i2nStdOqHpaWocbpSMFPjKhlxKQgp9vkJBSolqjJzXlIpLYXOrldZHHZLG1iDoX3PFBQkNDYcPXCg0A==}
@@ -1209,6 +1232,10 @@ packages:
   lru-cache@10.4.3:
     resolution: {integrity: sha512-JNAzZcXrCt42VGLuYz0zfAzDfAvJWW6AfYlDBQyDV5DClI2m5sAmK+OIO7s59XfsRsWHp02jAJrRadPRGTt6SQ==}
 
+  lru-cache@11.6.6:
+    resolution: {integrity: sha512-Heyr7jU6mBSH7OHibrSrq9YqnGbWmIoYpJgGwhht+5bKBRHK1yPNf/OFk+1MnWTewID1IoALBqctcte5zvu/Kw==}
+    engines: {node: 20 || >=22}
+
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
 
@@ -1325,6 +1352,10 @@ packages:
   redent@3.0.0:
     resolution: {integrity: sha512-6tDA8g98We0zd0GvVeMT9arEOnTw9qM03L9cJXaCjrip1OO764RDBLBfrB4cwzNGDj5OA5ioymC9GkizgWJDUg==}
     engines: {node: '>=8'}
+
+  remeda@2.62.4:
+    resolution: {integrity: sha512-u0uEqb84MKrAEl8oiL98KI0BHT/6h64XlEFv2lg7FBHHMmsWp7FRhPeZo94fzP5UW9dmBgF+067KSwfRczOdoA==}
+    engines: {node: '>=18.0.0'}
 
   requires-port@1.0.0:
     resolution: {integrity: sha512-KigOCHcocU3XODJxsu8i/j8T9tzT4adHiecwORRQ0ZZFcp7ahwXuRU1m+yuO90C5ZUyGeGfocHDI14M3L3yDAQ==}
@@ -1795,13 +1826,18 @@ snapshots:
 
   '@csstools/css-tokenizer@3.0.4': {}
 
-  '@ecency/sdk@2.4.10(@tanstack/react-query@5.102.8(react@19.3.0))(hivesigner@4.0.0)(react@19.3.0)':
+  '@ecency/sdk@2.12.5(@tanstack/react-query@5.102.8(react@19.3.0))(hivesigner@4.0.0)(react@19.3.0)':
     dependencies:
       '@noble/ciphers': 2.4.0
       '@noble/curves': 2.4.0
       '@noble/hashes': 2.4.0
+      '@scure/base': 1.2.6
+      '@scure/bip32': 1.7.0
+      '@scure/bip39': 1.6.0
       bs58: 6.0.0
       hivesigner: 4.0.0
+      lru-cache: 11.6.6
+      remeda: 2.62.4
     optionalDependencies:
       '@tanstack/react-query': 5.102.8(react@19.3.0)
       react: 19.3.0
@@ -1875,9 +1911,15 @@ snapshots:
 
   '@noble/ciphers@2.4.0': {}
 
+  '@noble/curves@1.9.8':
+    dependencies:
+      '@noble/hashes': 1.8.2
+
   '@noble/curves@2.4.0':
     dependencies:
       '@noble/hashes': 2.4.0
+
+  '@noble/hashes@1.8.2': {}
 
   '@noble/hashes@2.4.0': {}
 
@@ -2009,7 +2051,20 @@ snapshots:
       error-stack-parser: 2.1.4
       react-refresh: 0.18.0
 
+  '@scure/base@1.2.6': {}
+
   '@scure/base@2.4.0': {}
+
+  '@scure/bip32@1.7.0':
+    dependencies:
+      '@noble/curves': 1.9.8
+      '@noble/hashes': 1.8.2
+      '@scure/base': 1.2.6
+
+  '@scure/bip39@1.6.0':
+    dependencies:
+      '@noble/hashes': 1.8.2
+      '@scure/base': 1.2.6
 
   '@sentry/browser-utils@10.74.0':
     dependencies:
@@ -2621,6 +2676,8 @@ snapshots:
 
   lru-cache@10.4.3: {}
 
+  lru-cache@11.6.6: {}
+
   lru-cache@5.1.1:
     dependencies:
       yallist: 3.1.1
@@ -2711,6 +2768,8 @@ snapshots:
     dependencies:
       indent-string: 4.0.0
       strip-indent: 3.0.0
+
+  remeda@2.62.4: {}
 
   requires-port@1.0.0: {}
 

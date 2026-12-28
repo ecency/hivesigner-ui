@@ -79,6 +79,7 @@ vi.mock('@/lib/sign-tx', async (importOriginal) => ({
   broadcastOperations: h.broadcastOperations,
 }));
 
+import { UnclearOutcome } from '@/lib/sign-tx';
 import { Route } from './sign.$';
 
 const Sign = (Route as unknown as { component: ComponentType }).component;
@@ -358,6 +359,68 @@ describe('the signing account is visible', () => {
     };
     view.rerender(<Sign />);
     expect(screen.getByText(/RC exhausted for alice/)).toBeInTheDocument();
+  });
+
+  describe('when nobody knows whether a payment arrived', () => {
+    const settle = vi.fn();
+    beforeEach(() => {
+      h.splat = 'transfer';
+      h.search = { from: 'alice', to: 'bob', amount: '1.000 HIVE' };
+      settle.mockReset();
+      h.broadcastOperations.mockRejectedValueOnce(
+        new UnclearOutcome('f00dfeed', settle),
+      );
+    });
+    const pay = async () => {
+      const user = userEvent.setup();
+      render(<Sign />);
+      await user.click(await screen.findByRole('button', { name: /approve/i }));
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(/not known yet/i);
+      expect(alert).not.toHaveTextContent(/was not broadcast/i);
+      expect(screen.getByRole('link', { name: /f00dfeed/ })).toHaveAttribute(
+        'href',
+        expect.stringContaining('f00dfeed'),
+      );
+      expect(screen.queryByRole('button', { name: /approve/i })).toBeNull();
+      return () =>
+        user.click(screen.getByRole('button', { name: /check again/i }));
+    };
+
+    it('asks the chain, and says that it worked', async () => {
+      const checkAgain = await pay();
+      settle.mockResolvedValue('included');
+      await checkAgain();
+      expect(
+        await screen.findByText(/broadcast successfully/i),
+      ).toBeInTheDocument();
+      expect(h.broadcastOperations).toHaveBeenCalledOnce();
+    });
+
+    it('does not send it anew while that is open', async () => {
+      const checkAgain = await pay();
+      settle.mockResolvedValue('unknown');
+      await checkAgain();
+      await waitFor(() => expect(settle).toHaveBeenCalledOnce());
+      expect(await screen.findByText(/not known yet/i)).toBeInTheDocument();
+      await checkAgain();
+      await waitFor(() => expect(settle).toHaveBeenCalledTimes(2));
+      expect(h.broadcastOperations).toHaveBeenCalledOnce();
+    });
+
+    it('can be approved again once it is certain that it did not', async () => {
+      const checkAgain = await pay();
+      settle.mockResolvedValue('expired');
+      await checkAgain();
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        /was not broadcast/i,
+      );
+      expect(h.broadcastOperations).toHaveBeenCalledOnce();
+      await userEvent.click(screen.getByRole('button', { name: /approve/i }));
+      await waitFor(() =>
+        expect(h.broadcastOperations).toHaveBeenCalledTimes(2),
+      );
+    });
   });
 
   it('names nobody when no account is selected', async () => {

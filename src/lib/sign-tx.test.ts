@@ -1,7 +1,12 @@
 import { PrivateKey, Transaction } from '@ecency/sdk/hive';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Operation } from './hive-uri';
-import { resolveSigner, signOperations } from './sign-tx';
+import {
+  broadcastOperations,
+  resolveSigner,
+  signOperations,
+  UnclearOutcome,
+} from './sign-tx';
 
 describe('resolveSigner', () => {
   it('replaces __signer with the account name in a vote', () => {
@@ -138,5 +143,86 @@ describe('signing a /sign/tx request (preserved header)', () => {
     );
     expect(out.signature).toBeTruthy();
     expect(out.signature).not.toBe(other);
+  });
+});
+
+describe('a broadcast whose answer is lost', () => {
+  const wif = PrivateKey.fromLogin('alice', 'a password', 'active').toString();
+  const pay: Operation[] = [
+    ['transfer', { from: 'alice', to: 'bob', amount: '1.000 HIVE', memo: '' }],
+  ];
+  /** What the chain tells about a transaction, by its id. */
+  let status: string | undefined;
+  const taken: string[] = [];
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-24T12:00:00Z') });
+    status = undefined;
+    taken.length = 0;
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      const { id, method, params } = JSON.parse(String(init.body));
+      const answer = (result: unknown) =>
+        Response.json({ jsonrpc: '2.0', id, result });
+      if (/broadcast/.test(method)) {
+        taken.push(JSON.stringify(params[0].signatures ?? params));
+        throw new DOMException('The operation timed out.', 'TimeoutError');
+      }
+      if (/find_transaction/.test(method)) {
+        if (!status) throw new TypeError('Failed to fetch');
+        return answer({ status });
+      }
+      return answer({
+        head_block_number: 100_000_000,
+        head_block_id: '05f5e1000123456789abcdef0123456789abcdef',
+        time: new Date().toISOString().slice(0, 19),
+        last_irreversible_block_num: 99_999_990,
+      });
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  const send = async () => {
+    const sent = broadcastOperations(pay, wif, 'alice').then(
+      (outcome) => outcome,
+      (error) => error,
+    );
+    await vi.advanceTimersByTimeAsync(180_000);
+    return sent;
+  };
+
+  it('is a success when the transaction is in a block', async () => {
+    status = 'within_reversible_block';
+    const outcome = await send();
+    expect(outcome).toMatchObject({ id: expect.stringMatching(/^\w{40}$/) });
+    expect(new Set(taken).size).toBe(1);
+  });
+
+  it('is a failure when the chain says that it expired', async () => {
+    status = 'expired_irreversible';
+    const outcome = await send();
+    expect(outcome).toBeInstanceOf(Error);
+    expect(outcome).not.toBeInstanceOf(UnclearOutcome);
+  });
+
+  it('is neither while nobody can be asked, and can be asked about later', async () => {
+    const outcome = await send();
+    expect(outcome).toBeInstanceOf(UnclearOutcome);
+    expect(outcome.id).toMatch(/^\w{40}$/);
+    const settle = async () => {
+      const settled = outcome.settle();
+      await vi.advanceTimersByTimeAsync(60_000);
+      return settled;
+    };
+    expect(await settle()).toBe('unknown');
+    status = 'within_irreversible_block';
+    expect(await settle()).toBe('included');
+    status = 'expired_reversible';
+    expect(await settle()).toBe('expired');
+    // Known to the node, but in no block yet.
+    status = 'within_mempool';
+    expect(await settle()).toBe('unknown');
+    expect(new Set(taken).size).toBe(1);
   });
 });

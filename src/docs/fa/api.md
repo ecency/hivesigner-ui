@@ -136,14 +136,14 @@ API به‌محض آنکه گره‌ای از Hive تراکنش را بپذیر�
 | `comment` | `author` |
 | `delete_comment` | `author` |
 | `comment_options` | `author` |
-| `custom_json` | نخستین حساب در `required_posting_auths` |
+| `custom_json` | تنها حساب در `required_posting_auths` |
 | `claim_reward_balance` | `account` |
 | `account_update2` | `account` |
 
 - **هر عملیات دیگر** با `invalid_scope` رد می‌شود. توکن `login` هیچ عملیاتی را مجاز نمی‌کند.
 - **عملیاتی برای حساب دیگر** با `unauthorized_client` رد می‌شود. توکن همیشه تنها به‌جای کاربر خودش منتشر می‌کند.
 - **`account_update2`** تنها می‌تواند فراداده حساب را عوض کند. عملیاتی با فیلد `owner`، `active` یا `posting` با `unauthorized_client` رد می‌شود.
-- **`custom_json`**: `required_auths` را تهی بگذارید. API با اختیار انتشار امضا می‌کند، پس عملیاتی که به اختیار فعال نیاز دارد روی شبکه شکست می‌خورد.
+- **`custom_json`**: `required_auths` را تهی بگذارید. API با اختیار انتشار امضا می‌کند، پس عملیاتی که آنجا حسابی را نام ببرد با `unauthorized_client` رد می‌شود.
 
 انتقال‌ها و دیگر عملیات کیف پول به کلید فعال کاربر نیاز دارند. آنها را به‌جای این کار به‌صورت [پیوندهای امضا](/docs/sign-links) بفرستید.
 

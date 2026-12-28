@@ -136,14 +136,14 @@ curl -X POST https://hivesigner.com/api/broadcast \
 | `comment` | `author` |
 | `delete_comment` | `author` |
 | `comment_options` | `author` |
-| `custom_json` | `required_posting_auths` का पहला खाता |
+| `custom_json` | `required_posting_auths` का एकमात्र खाता |
 | `claim_reward_balance` | `account` |
 | `account_update2` | `account` |
 
 - **कोई और ऑपरेशन** `invalid_scope` के साथ अस्वीकार होता है। `login` टोकन किसी भी ऑपरेशन की इजाज़त नहीं देता।
 - **दूसरे खाते के लिए ऑपरेशन** `unauthorized_client` के साथ अस्वीकार होता है। टोकन हमेशा सिर्फ़ अपने ही उपयोगकर्ता की ओर से प्रसारित करता है।
 - **`account_update2`** सिर्फ़ खाते का मेटाडेटा बदल सकता है। `owner`, `active` या `posting` फ़ील्ड वाला ऑपरेशन `unauthorized_client` के साथ अस्वीकार होता है।
-- **`custom_json`**: `required_auths` खाली रखें। API पोस्टिंग अधिकार से साइन करता है, इसलिए सक्रिय अधिकार माँगने वाला ऑपरेशन नेटवर्क पर विफल हो जाता है।
+- **`custom_json`**: `required_auths` खाली रखें। API पोस्टिंग अधिकार से साइन करता है, इसलिए वहाँ किसी खाते का नाम देने वाला ऑपरेशन `unauthorized_client` के साथ अस्वीकार कर दिया जाता है।
 
 ट्रांसफ़र और दूसरे वॉलेट ऑपरेशन के लिए उपयोगकर्ता की सक्रिय कुंजी चाहिए। उन्हें इसके बजाय [साइन लिंक](/docs/sign-links) के रूप में भेजें।
 

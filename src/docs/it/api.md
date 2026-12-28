@@ -136,14 +136,14 @@ Un token di pubblicazione permette all’API di trasmettere queste operazioni e 
 | `comment` | `author` |
 | `delete_comment` | `author` |
 | `comment_options` | `author` |
-| `custom_json` | Il primo account in `required_posting_auths` |
+| `custom_json` | L’unico account in `required_posting_auths` |
 | `claim_reward_balance` | `account` |
 | `account_update2` | `account` |
 
 - **Qualunque altra operazione** viene rifiutata con `invalid_scope`. Un token `login` non permette nessuna operazione.
 - **Un’operazione per un altro account** viene rifiutata con `unauthorized_client`. Un token trasmette sempre e solo per la propria persona.
 - **`account_update2`** può cambiare solo i metadati dell’account. Un’operazione con un campo `owner`, `active` o `posting` viene rifiutata con `unauthorized_client`.
-- **`custom_json`**: lascia `required_auths` vuoto. L’API firma con l’autorità di pubblicazione, quindi un’operazione che richiede l’autorità attiva fallisce sulla rete.
+- **`custom_json`**: lascia `required_auths` vuoto. L’API firma con l’autorità di pubblicazione, quindi un’operazione che vi indica un account viene rifiutata con `unauthorized_client`.
 
 Le trasferte e le altre operazioni del portafoglio richiedono la chiave attiva della persona. Mandale invece come [link di firma](/docs/sign-links).
 

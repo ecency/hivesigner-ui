@@ -136,14 +136,14 @@ Met een posting-token mag de API deze operaties uitzenden en geen andere. In elk
 | `comment` | `author` |
 | `delete_comment` | `author` |
 | `comment_options` | `author` |
-| `custom_json` | Het eerste account in `required_posting_auths` |
+| `custom_json` | Het enige account in `required_posting_auths` |
 | `claim_reward_balance` | `account` |
 | `account_update2` | `account` |
 
 - **Elke andere operatie** wordt geweigerd met `invalid_scope`. Een `login`-token staat helemaal geen operatie toe.
 - **Een operatie voor een ander account** wordt geweigerd met `unauthorized_client`. Een token zendt alleen ooit uit voor de eigen persoon.
 - **`account_update2`** mag alleen de metadata van het account wijzigen. Een operatie met een veld `owner`, `active` of `posting` wordt geweigerd met `unauthorized_client`.
-- **`custom_json`**: laat `required_auths` leeg. De API ondertekent met posting-bevoegdheid, dus een operatie die active-bevoegdheid nodig heeft mislukt op het netwerk.
+- **`custom_json`**: laat `required_auths` leeg. De API ondertekent met posting-bevoegdheid, dus een operatie die daar een account noemt, wordt geweigerd met `unauthorized_client`.
 
 Overboekingen en andere portemonnee-operaties hebben de active-sleutel van de persoon nodig. Stuur die in plaats daarvan als [ondertekeningslinks](/docs/sign-links).
 

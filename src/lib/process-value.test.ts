@@ -154,6 +154,45 @@ describe('processValue — integers stay inside the range the chain serializes',
     expect(processValue(int, ' 42 ', 1, 'weight')).toBe(42);
     expect(processValue(int, 7, 1, 'weight')).toBe(7);
   });
+  it('refuses an amount it would have to guess at, and never signs a part of it', () => {
+    const amount = { type: 'amount' } as const;
+    for (const bad of [
+      '1,000.000 HIVE',
+      '1.000,00 HBD',
+      '1 000.000 HIVE',
+      '1.2.3 HIVE',
+      '10abc HIVE',
+      '0x10 HIVE',
+      '1e3 HIVE',
+      '-1.000 HIVE',
+      '12.000 WHIVE',
+      '5.000 HIVEX',
+      '5.000 SHPX HIVE',
+      '1.000 HIVE HBD',
+      '1.000',
+      'HIVE',
+    ]) {
+      expect(() => processValue(amount, bad, 1), bad).toThrow(/amount/);
+    }
+  });
+  it('still reads the ways an amount is written', () => {
+    const amount = { type: 'amount' } as const;
+    for (const [written, read] of [
+      ['1000 HIVE', '1000.000 HIVE'],
+      [' 1.5 HBD ', '1.500 HBD'],
+      ['1HIVE', '1.000 HIVE'],
+      ['.5 HIVE', '0.500 HIVE'],
+      ['5. HIVE', '5.000 HIVE'],
+      // What a sum of numbers looks like in JavaScript.
+      ['0.30000000000000004 HBD', '0.300 HBD'],
+      ['3.5  VESTS', '3.500000 VESTS'],
+      // The names both had before 2020: the chain reads them as these.
+      ['1.000 STEEM', '1.000 HIVE'],
+      ['1.000 SBD', '1.000 HBD'],
+    ]) {
+      expect(processValue(amount, written, 1), written).toBe(read);
+    }
+  });
   it('refuses an amount that is not a number instead of formatting NaN', () => {
     expect(() => processValue({ type: 'amount' }, 'abc HIVE', 1)).toThrow(
       /amount/,

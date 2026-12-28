@@ -136,14 +136,14 @@ curl -X POST https://hivesigner.com/api/broadcast \
 | `comment` | `author` |
 | `delete_comment` | `author` |
 | `comment_options` | `author` |
-| `custom_json` | أول حساب في `required_posting_auths` |
+| `custom_json` | الحساب الوحيد في `required_posting_auths` |
 | `claim_reward_balance` | `account` |
 | `account_update2` | `account` |
 
 - **أي عملية أخرى** تُرفض بـ `invalid_scope`. ورمز `login` لا يسمح بأي عملية على الإطلاق.
 - **عملية لحساب آخر** تُرفض بـ `unauthorized_client`. فالرمز لا يبثّ أبدًا إلا نيابةً عن مستخدمه هو.
 - **`account_update2`** لا يمكنها تغيير غير بيانات الحساب الوصفية. وأي عملية تحمل حقل `owner` أو `active` أو `posting` تُرفض بـ `unauthorized_client`.
-- **`custom_json`**: اترك `required_auths` فارغًا. فالواجهة توقّع بصلاحية النشر، ولذلك تفشل على الشبكة أي عملية تحتاج الصلاحية النشطة.
+- **`custom_json`**: اترك `required_auths` فارغًا. فالواجهة توقّع بصلاحية النشر، ولذلك تُرفض أي عملية تذكر حسابًا هناك بالخطأ `unauthorized_client`.
 
 التحويلات وغيرها من عمليات المحفظة تحتاج المفتاح النشط للمستخدم. أرسلها بدلًا من ذلك على هيئة [روابط توقيع](/docs/sign-links).
 

@@ -136,14 +136,14 @@ API отвечает, как только узел Hive принял транз�
 | `comment` | `author` |
 | `delete_comment` | `author` |
 | `comment_options` | `author` |
-| `custom_json` | Первым аккаунтом в `required_posting_auths` |
+| `custom_json` | Единственным аккаунтом в `required_posting_auths` |
 | `claim_reward_balance` | `account` |
 | `account_update2` | `account` |
 
 - **Любая другая операция** отклоняется с `invalid_scope`. Токен `login` не разрешает ни одной операции.
 - **Операция за другой аккаунт** отклоняется с `unauthorized_client`. Токен отправляет операции только за своего человека.
 - **`account_update2`** может менять лишь метаданные аккаунта. Операция с полем `owner`, `active` или `posting` отклоняется с `unauthorized_client`.
-- **`custom_json`**: оставляйте `required_auths` пустым. API подписывает постинг-полномочиями, поэтому операция, которой нужны активные полномочия, не пройдёт в сети.
+- **`custom_json`**: оставляйте `required_auths` пустым. API подписывает постинг-полномочиями, поэтому операция, в которой там указан аккаунт, отклоняется с `unauthorized_client`.
 
 Переводам и другим кошельковым операциям нужен активный ключ человека. Отправляйте их как [ссылки подписи](/docs/sign-links).
 

@@ -136,14 +136,14 @@ Um token de postagem deixa a API transmitir estas operações e nenhuma outra. E
 | `comment` | `author` |
 | `delete_comment` | `author` |
 | `comment_options` | `author` |
-| `custom_json` | A primeira conta em `required_posting_auths` |
+| `custom_json` | A única conta em `required_posting_auths` |
 | `claim_reward_balance` | `account` |
 | `account_update2` | `account` |
 
 - **Qualquer outra operação** é recusada com `invalid_scope`. Um token `login` não permite operação alguma.
 - **Uma operação para outra conta** é recusada com `unauthorized_client`. Um token só transmite pela própria pessoa.
 - **`account_update2`** só pode mudar os metadados da conta. Uma operação com campo `owner`, `active` ou `posting` é recusada com `unauthorized_client`.
-- **`custom_json`**: deixe `required_auths` vazio. A API assina com autoridade de postagem, então uma operação que exige autoridade ativa falha na rede.
+- **`custom_json`**: deixe `required_auths` vazio. A API assina com autoridade de postagem, então uma operação que cita uma conta ali é recusada com `unauthorized_client`.
 
 Transferências e outras operações de carteira exigem a chave ativa da pessoa. Envie-as como [links de assinatura](/docs/sign-links).
 
