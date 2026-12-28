@@ -277,16 +277,20 @@ export async function broadcastOperations(
   } catch (e) {
     // No node takes one that is too far ahead, whatever became of the answers.
     if (isRefusal(e) || isTooFarAhead) {
-      if (failures() === failuresBefore) throw e;
+      const isCertain = failures() === failuresBefore;
+      // What a link brought may have been sent before.
+      if (isCertain && !preservedTx) throw e;
       // A node that is behind can refuse what the one before it took and gave no
       // answer about: another one knows it within two blocks.
-      const enough = Date.now() + 6_000;
+      const enough = isCertain ? 0 : Math.min(Date.now() + 9_000, until);
       let status = await statusOf(tx);
       while (!/^within_/.test(status) && Date.now() < enough) {
         await new Promise((resolve) => setTimeout(resolve, CHECK_INTERVAL_MS));
         status = await statusOf(tx);
       }
-      if (!/^within_/.test(status)) throw e;
+      // Without any answer nobody knows, unless no node can have taken it.
+      if (!/^within_/.test(status) && (status || isCertain || isTooFarAhead))
+        throw e;
     }
     let settled = await lookUp(tx);
     while (settled === 'unknown' && Date.now() < until) {

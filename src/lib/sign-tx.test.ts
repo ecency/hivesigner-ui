@@ -393,6 +393,50 @@ describe('a broadcast whose answer is lost', () => {
     return sent;
   };
 
+  it('is unclear when a node failed, another one refused and nobody can be asked', async () => {
+    onArrival = () => {
+      onArrival = refused(-32003, 'Assert Exception:balance >= amount: nil');
+      return new Response('Bad gateway', { status: 502 });
+    };
+    const outcome = await send();
+    expect(outcome).toBeInstanceOf(UnclearOutcome);
+    expect(outcome.answer).toMatch(/nil/);
+  });
+
+  it('finds what a link brought when it was sent before', async () => {
+    onArrival = refused(-32003, 'Assert Exception:balance >= amount: nil');
+    status = 'within_reversible_block';
+    const { id } = await signOperations(
+      pay,
+      wif,
+      'alice',
+      link('2026-12-24T13:00:00'),
+    );
+    expect(await approve('2026-12-24T13:00:00')).toEqual({ id });
+  });
+
+  it('is a failure when no node answers about a link that expires too late', async () => {
+    status = 'unknown';
+    const outcome = await approve('2026-12-26T12:00:00');
+    expect(outcome).not.toBeInstanceOf(UnclearOutcome);
+    expect(outcome.message).toMatch(/No answer/);
+  });
+
+  it('asks for more than two blocks after a refusal', async () => {
+    onArrival = () => {
+      onArrival = refused(-32003, 'Assert Exception:balance >= amount: nil');
+      return new Response('Bad gateway', { status: 502 });
+    };
+    status = 'unknown';
+    setTimeout(() => {
+      status = 'within_mempool';
+    }, 8_000);
+    setTimeout(() => {
+      status = 'within_reversible_block';
+    }, 11_000);
+    expect(await send()).toEqual({ id: expect.stringMatching(/^\w{40}$/) });
+  });
+
   it('does not send what a link brought too late', async () => {
     for (const expiration of ['2026-12-24T11:59:59', '2026-12-24T12:00:00']) {
       vi.setSystemTime('2026-12-24T12:00:00Z');
