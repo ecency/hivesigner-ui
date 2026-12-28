@@ -281,7 +281,7 @@ export async function broadcastOperations(
       // What a link brought may have been sent before.
       if (isCertain && !preservedTx) throw e;
       // A node that is behind can refuse what the one before it took and gave no
-      // answer about: another one knows it within two blocks.
+      // answer about: another one knows it within three blocks.
       const enough = isCertain ? 0 : Math.min(Date.now() + 9_000, until);
       let status = await statusOf(tx);
       while (!/^within_/.test(status) && Date.now() < enough) {

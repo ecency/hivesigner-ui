@@ -419,10 +419,19 @@ describe('a broadcast whose answer is lost', () => {
   });
 
   it('is a failure when no node answers about a link that expires too late', async () => {
-    status = 'unknown';
-    const outcome = await approve('2026-12-26T12:00:00');
+    // The second time nobody can be asked about it either.
+    for (status of ['unknown', undefined]) {
+      const outcome = await approve('2026-12-26T12:00:00');
+      expect(outcome).not.toBeInstanceOf(UnclearOutcome);
+      expect(outcome.message).toMatch(/No answer/);
+    }
+  });
+
+  it('is a failure when every node refuses what a link brought and nobody can be asked', async () => {
+    onArrival = refused(-32003, 'Assert Exception:balance >= amount: nil');
+    const outcome = await approve('2026-12-24T13:00:00');
     expect(outcome).not.toBeInstanceOf(UnclearOutcome);
-    expect(outcome.message).toMatch(/No answer/);
+    expect(outcome.message).toMatch(/balance >= amount/);
   });
 
   it('asks for more than two blocks after a refusal', async () => {
