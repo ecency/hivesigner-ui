@@ -115,10 +115,13 @@ function toAmount(value: unknown, vestsToSP: number): string {
   const s = String(value).trim();
   const [, number, unit] = AMOUNT.exec(s) ?? [];
   if (!number) throw new Error(`not an amount: ${s}`);
-  const n = Number(number);
-  if (unit === 'VESTS') return `${n.toFixed(6)} VESTS`;
-  if (unit === 'HP') return `${(n / vestsToSP).toFixed(6)} VESTS`;
-  return `${n.toFixed(3)} ${OLD_NAMES[unit] ?? unit}`;
+  const isVests = unit === 'VESTS' || unit === 'HP';
+  const n = unit === 'HP' ? Number(number) / vestsToSP : Number(number);
+  const digits = isVests ? 6 : 3;
+  // The chain counts in 64 bits. The serializer drops the rest, so the user
+  // would sign another amount than the one on the screen.
+  if (n * 10 ** digits >= 2 ** 63) throw new Error(`not an amount: ${s}`);
+  return `${n.toFixed(digits)} ${isVests ? 'VESTS' : (OLD_NAMES[unit] ?? unit)}`;
 }
 
 /** The amounts inside `object` fields: exchange_rate, and props of a witness. */
@@ -202,8 +205,12 @@ export function processValue(
       return toArray(realValue, fieldName);
     case 'object': {
       const object = { ...toObject(realValue) };
-      for (const key of INNER_AMOUNTS)
-        if (key in object) object[key] = toAmount(object[key], vestsToSP);
+      for (const key of INNER_AMOUNTS) {
+        if (!(key in object)) continue;
+        if (/HP\s*$/.test(String(object[key])))
+          throw new Error(`not an amount here: ${object[key]}`);
+        object[key] = toAmount(object[key], vestsToSP);
+      }
       return object;
     }
     case 'json':

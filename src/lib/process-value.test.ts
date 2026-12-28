@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { OPERATIONS } from './operations';
 import { processValue } from './process-value';
 
 describe('processValue', () => {
@@ -188,6 +189,8 @@ describe('processValue — integers stay inside the range the chain serializes',
         '1.000 HBD x 1000',
         1000,
         null,
+        // The chain knows no HP, and nothing here waits for its rate.
+        '100 HP',
       ]) {
         expect(() => inside(key, bad), `${key} ${bad}`).toThrow(/amount/);
       }
@@ -200,6 +203,35 @@ describe('processValue — integers stay inside the range the chain serializes',
       memo: '1,000.000 HBD',
       other: 1,
     });
+    // What came in is still what the app sent.
+    const rate = { base: '1 HBD' };
+    processValue({ type: 'object' }, rate, 1);
+    expect(rate).toEqual({ base: '1 HBD' });
+  });
+  it('holds the fee of a witness to it', () => {
+    const { fee } = OPERATIONS.witness_update.schema;
+    expect(() => processValue(fee, '1,000.000 HIVE', 1)).toThrow(/amount/);
+  });
+  it('refuses an amount that does not fit: it would be signed as another one', () => {
+    const amount = { type: 'amount' } as const;
+    // 2^64 + 49152 thousandths are 49.152 in the 64 bits of the chain.
+    for (const [bad, vestsToSP] of [
+      ['18446744073709600 HIVE', 1],
+      ['9223372036854776 HBD', 1],
+      ['9223372036855 VESTS', 1],
+      ['9223372036 HP', 0.0005],
+    ] as const) {
+      expect(() => processValue(amount, bad, vestsToSP), bad).toThrow(/amount/);
+      expect(() =>
+        processValue({ type: 'object' }, { base: bad }, vestsToSP),
+      ).toThrow(/amount/);
+    }
+    expect(processValue(amount, '9223372036854 HIVE', 1)).toBe(
+      '9223372036854.000 HIVE',
+    );
+    expect(processValue(amount, '922337203685 VESTS', 1)).toBe(
+      '922337203685.000000 VESTS',
+    );
   });
   it('still reads the ways an amount is written', () => {
     const amount = { type: 'amount' } as const;

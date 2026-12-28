@@ -157,6 +157,8 @@ export class UnclearOutcome extends Error {
  * expiration of a /sign/tx link can be a day.
  */
 const LONGEST_WAIT_MS = 40_000;
+/** A block. */
+const CHECK_INTERVAL_MS = 3_000;
 
 function patience(): Promise<never> {
   return new Promise((_, reject) => {
@@ -218,6 +220,7 @@ export async function broadcastOperations(
   }
   tx.sign(PrivateKey.fromString(wif));
   const { txId } = tx.digest();
+  const until = Date.now() + LONGEST_WAIT_MS;
   try {
     const result = (await Promise.race([tx.broadcast(), patience()])) as {
       id?: string;
@@ -232,7 +235,11 @@ export async function broadcastOperations(
     };
   } catch (e) {
     if (isRefusal(e)) throw e;
-    const settled = await lookUp(tx);
+    let settled = await lookUp(tx);
+    while (settled === 'unknown' && Date.now() < until) {
+      await new Promise((resolve) => setTimeout(resolve, CHECK_INTERVAL_MS));
+      settled = await lookUp(tx);
+    }
     if (settled === 'included') return { id: txId };
     if (settled === 'expired')
       throw new Error(i18n.t('sign.expired'), { cause: e });

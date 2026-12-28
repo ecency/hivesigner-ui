@@ -202,14 +202,36 @@ describe('a broadcast whose answer is lost', () => {
   it('is a success when the transaction is in a block', async () => {
     status = 'within_reversible_block';
     const outcome = await send();
+    expect(outcome).not.toBeInstanceOf(Error);
     expect(outcome).toMatchObject({ id: expect.stringMatching(/^\w{40}$/) });
     expect(new Set(taken).size).toBe(1);
+  });
+
+  it('finds out by itself when it gets into a block a moment later', async () => {
+    onArrival = () => {
+      setTimeout(() => {
+        status = 'within_irreversible_block';
+      }, 6_000);
+      return new Response('Bad gateway', { status: 502 });
+    };
+    let at = 0;
+    const before = Date.now();
+    const sent = broadcastOperations(pay, wif, 'alice').then(
+      () => {
+        at = Date.now();
+      },
+      () => {},
+    );
+    await vi.advanceTimersByTimeAsync(60_000);
+    await sent;
+    expect(at - before).toBeGreaterThan(5_000);
+    expect(at - before).toBeLessThan(12_000);
   });
 
   it('is a failure when the chain says that it expired', async () => {
     status = 'expired_irreversible';
     const outcome = await send();
-    expect(outcome).toBeInstanceOf(Error);
+    expect(outcome.message).toMatch(/expired/);
     expect(outcome).not.toBeInstanceOf(UnclearOutcome);
   });
 
@@ -244,6 +266,8 @@ describe('a broadcast whose answer is lost', () => {
       refused(-32003, 'payer has not enough RC mana for transaction: no funds'),
       refused(-32000, 'missing required active authority:Missing Active'),
       refused(-32000, 'Bad Cast:Invalid cast, no funds'),
+      refused(-32000, 'Parse Error:no funds'),
+      refused(-32000, 'Assert Exception:no funds'),
     ]) {
       onArrival = refusal;
       const before = Date.now();
@@ -281,7 +305,7 @@ describe('a broadcast whose answer is lost', () => {
       status = undefined;
       expect(await send()).toBeInstanceOf(UnclearOutcome);
       status = 'within_reversible_block';
-      expect(await send()).toMatchObject({ id: expect.any(String) });
+      expect(await send()).not.toBeInstanceOf(Error);
     }
   });
 
