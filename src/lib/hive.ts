@@ -52,6 +52,17 @@ export function getDynamicGlobalProperties(): Promise<DynamicGlobalProperties> {
   return callRPC('condenser_api.get_dynamic_global_properties', []);
 }
 
+/** What the chain knows of a transaction. `expiration` as in the transaction. */
+export function findTransaction(
+  transaction_id: string,
+  expiration: string,
+): Promise<{ status: string } | null> {
+  return callRPC('transaction_status_api.find_transaction', {
+    transaction_id,
+    expiration,
+  });
+}
+
 /** A Hive account name, as the chain allows it. */
 const USERNAME_RE = /^[a-z][a-z0-9.-]{2,15}$/;
 

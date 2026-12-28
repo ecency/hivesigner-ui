@@ -13,7 +13,7 @@ import {
   Transaction,
 } from '@ecency/sdk/hive';
 import i18n from '@/i18n';
-import { getDynamicGlobalProperties } from './hive';
+import { findTransaction, getDynamicGlobalProperties } from './hive';
 import type { Operation, UnresolvedTx } from './hive-uri';
 
 const SIGNER = /__signer/g;
@@ -211,9 +211,10 @@ function isRefusal(error: unknown): boolean {
 }
 
 /** What the chain calls it; empty when nobody could be asked. */
-async function statusOf(tx: Transaction): Promise<string> {
+async function statusOf(id: string, expiration: number): Promise<string> {
   try {
-    return (await tx.checkStatus())?.status ?? '';
+    const time = new Date(expiration).toISOString().slice(0, 19);
+    return (await findTransaction(id, time))?.status ?? '';
   } catch {
     return '';
   }
@@ -223,30 +224,36 @@ async function statusOf(tx: Transaction): Promise<string> {
 const failures = () =>
   Object.values(nodeCallCounts()).reduce((sum, { failed }) => sum + failed, 0);
 
-async function lookUp(tx: Transaction): Promise<Settled> {
-  const status = await statusOf(tx);
+async function lookUp(id: string, expiration: number): Promise<Settled> {
+  const status = await statusOf(id, expiration);
   if (/^within_.*_block$/.test(status)) return 'included';
   if (status === 'expired_irreversible') return 'expired';
   return 'unknown';
 }
 
 /**
- * What links brought and this browser sent, until there is an outcome: per id
- * the expiration and a mark of who sent it. Approved again it is the same
- * transaction, and a node that refuses it then says nothing about what became of
- * it before. One entry each, as another tab can write its own meanwhile.
+ * What this browser sent for a link, until there is an outcome.
+ *
+ * A transaction that a link brought, by its id: the expiration and a mark of who
+ * sent it. Approved again it is the same transaction, and a node that refuses it
+ * then says nothing about what became of it before.
+ *
+ * Any other request, by what it asks for: the expiration and the id. Approved
+ * again it would be another transaction, beside one that may be on chain.
+ *
+ * One entry each, as another tab can write its own meanwhile.
  */
 const SENT_KEY = 'hs_sent:';
 
-function sentMark(id: string): string | null {
+function sentMark(what: string): string | null {
   try {
-    return localStorage.getItem(SENT_KEY + id);
+    return localStorage.getItem(SENT_KEY + what);
   } catch {
     return null;
   }
 }
 
-function keepSent(id: string, mark: string | null) {
+function keepSent(what: string, mark: string | null) {
   try {
     for (const key of Object.keys(localStorage)) {
       if (!key.startsWith(SENT_KEY)) continue;
@@ -256,30 +263,71 @@ function keepSent(id: string, mark: string | null) {
       if (!(end + LONGEST_EXPIRATION_MS > Date.now()))
         localStorage.removeItem(key);
     }
-    if (mark) localStorage.setItem(SENT_KEY + id, mark);
-    else localStorage.removeItem(SENT_KEY + id);
+    if (mark) localStorage.setItem(SENT_KEY + what, mark);
+    else localStorage.removeItem(SENT_KEY + what);
   } catch {
     // Without storage a reload forgets it.
   }
 }
 
+/** There is an outcome. Not of one that was sent for the same request since. */
+function forget(request: string | undefined, mark: string) {
+  if (request && sentMark(request) === mark) keepSent(request, null);
+}
+
+/** `mark` as it is kept for a request that is no prepared transaction. */
+function openRequest(
+  request: string | undefined,
+  mark: string,
+  cause?: unknown,
+): UnclearOutcome {
+  const [expiration, id] = mark.split(' ');
+  const settle = async () => {
+    const settled = await lookUp(id, Number(expiration));
+    if (settled !== 'unknown') forget(request, mark);
+    return settled;
+  };
+  return new UnclearOutcome(id, settle, { cause });
+}
+
+/** What was sent for this request before, when nobody knows what became of it. */
+export function openOutcome(request?: string): UnclearOutcome | null {
+  const mark = request && sentMark(request);
+  // After a day the nodes no longer know: asking again would never end.
+  return mark && Number.parseInt(mark, 10) + LONGEST_EXPIRATION_MS > Date.now()
+    ? openRequest(request, mark)
+    : null;
+}
+
 /**
  * Build, sign and broadcast the operations through the SDK failover client.
  * `username` resolves `__signer`. Throws the node's error on rejection, and
- * UnclearOutcome when nobody knows whether the transaction arrived.
+ * UnclearOutcome when nobody knows whether the transaction arrived. `request`
+ * says what is asked for, so that it is not sent again while that is so.
  */
 export async function broadcastOperations(
   operations: Operation[],
   wif: string,
   username: string,
   preservedTx?: UnresolvedTx,
+  request?: string,
 ): Promise<BroadcastOutcome> {
-  const tx = await buildTx(operations, username, preservedTx);
+  const tx = await buildTx(operations, username, preservedTx).finally(() => {
+    // Here, or in another tab while this one asked the chain. It also comes before
+    // an error, which would read as if the one that was sent had failed.
+    const open = openOutcome(request);
+    if (open) throw open;
+  });
   const { txId } = tx.digest();
+  const expiration = chainTime(tx.transaction?.expiration);
   // Read each time: another tab can send it meanwhile.
   const wasSent = () => sentMark(txId) !== null;
+  // With a number of its own, to see that nobody else sent it since.
+  const mine = `${expiration} ${preservedTx ? Math.random() : txId}`;
   const unclear = (cause?: unknown) =>
-    new UnclearOutcome(txId, () => lookUp(tx), { cause });
+    preservedTx
+      ? new UnclearOutcome(txId, () => lookUp(txId, expiration), { cause })
+      : openRequest(request, mine, cause);
   if (preservedTx) {
     // Asked before anything is sent, as buildTx does for the others: without a
     // connection, or too late, a failure is just that. Unless it was sent before.
@@ -287,10 +335,9 @@ export async function broadcastOperations(
       throw wasSent() ? unclear(e) : e;
     });
     const now = chainTime(time);
-    const expiration = chainTime(preservedTx.expiration);
     if (expiration <= now) {
       // The same link may have been approved before.
-      const settled = await lookUp(tx);
+      const settled = await lookUp(txId, expiration);
       if (settled === 'included') return { id: txId };
       // After a day the nodes no longer know: asking again would never end.
       if (
@@ -310,11 +357,8 @@ export async function broadcastOperations(
   }
   tx.sign(PrivateKey.fromString(wif));
   const isFirst = !wasSent();
-  // With a number of its own, to see that nobody else sent it since.
-  const mine = preservedTx
-    ? `${chainTime(preservedTx.expiration)} ${Math.random()}`
-    : null;
-  if (mine) keepSent(txId, mine);
+  if (preservedTx) keepSent(txId, mine);
+  else if (request) keepSent(request, mine);
   // Not the time of day: that can be set meanwhile.
   const until = performance.now() + LONGEST_WAIT_MS;
   const failuresBefore = failures();
@@ -325,6 +369,7 @@ export async function broadcastOperations(
       block_num?: number;
       trx_num?: number;
     };
+    forget(request, mine);
     return {
       id: result.id ?? result.tx_id ?? txId,
       blockNum: result.block_num,
@@ -338,15 +383,17 @@ export async function broadcastOperations(
     if (isRefusal(e) && failures() === failuresBefore && isFirst) {
       // What a link brought may have been sent before. This ends by itself, and
       // is not cut: after a sleep of the page there would be no time left to ask.
-      const status = preservedTx ? await statusOf(tx) : '';
+      const status = preservedTx ? await statusOf(txId, expiration) : '';
       const isAlone = (sentMark(txId) ?? mine) === mine;
       if (!/^within_/.test(status) && isAlone) {
         // No node has it.
         if (preservedTx) keepSent(txId, null);
+        forget(request, mine);
         throw e;
       }
     }
-    const look = () => inTime(lookUp(tx)).catch((): Settled => 'unknown');
+    const look = () =>
+      inTime(lookUp(txId, expiration)).catch((): Settled => 'unknown');
     let settled = await look();
     while (
       settled === 'unknown' &&
@@ -355,6 +402,7 @@ export async function broadcastOperations(
       await new Promise((resolve) => setTimeout(resolve, CHECK_INTERVAL_MS));
       settled = await look();
     }
+    if (settled !== 'unknown') forget(request, mine);
     if (settled === 'included') return { id: txId };
     if (settled === 'expired')
       throw new Error(i18n.t('sign.expired'), { cause: e });

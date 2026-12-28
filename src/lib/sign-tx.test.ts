@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Operation } from './hive-uri';
 import {
   broadcastOperations,
+  openOutcome,
   resolveSigner,
   signOperations,
   UnclearOutcome,
@@ -815,6 +816,130 @@ describe('a broadcast whose answer is lost', () => {
         .catch(() => {});
       await vi.advanceTimersByTimeAsync(60_000);
       expect(await here).toBeInstanceOf(UnclearOutcome);
+    });
+  });
+
+  describe('an ordinary link, which gets a new id each time', () => {
+    const took = (id: number) =>
+      Response.json({ jsonrpc: '2.0', id, result: {} });
+    const pays = async (request = 'pay bob', lib = { broadcastOperations }) => {
+      const sent = lib
+        .broadcastOperations(pay, wif, 'alice', undefined, request)
+        .catch((error) => error);
+      await vi.advanceTimersByTimeAsync(60_000);
+      return sent;
+    };
+    const ask = async (open: UnclearOutcome | null) => {
+      const settled = open?.settle();
+      await vi.advanceTimersByTimeAsync(60_000);
+      return settled;
+    };
+
+    it('stays open after a reload, and is not sent a second time', async () => {
+      const outcome = await pays();
+      expect(outcome).toBeInstanceOf(UnclearOutcome);
+      const sent = new Set(taken).size;
+      vi.resetModules();
+      const again = await import('./sign-tx');
+      expect(again.openOutcome('pay bob')?.id).toBe(outcome.id);
+      onArrival = took;
+      const second = await pays('pay bob', again);
+      expect(second).toBeInstanceOf(again.UnclearOutcome);
+      expect(second.id).toBe(outcome.id);
+      expect(new Set(taken).size).toBe(sent);
+      expect(again.openOutcome('pay carol')).toBeNull();
+    });
+
+    it.each([
+      ['within_irreversible_block', 'included'],
+      ['expired_irreversible', 'expired'],
+    ])('can be used again once the chain says %s', async (said, settled) => {
+      await pays();
+      const open = openOutcome('pay bob');
+      status = 'unknown';
+      expect(await ask(open)).toBe('unknown');
+      expect(openOutcome('pay bob')).not.toBeNull();
+      status = said;
+      expect(await ask(open)).toBe(settled);
+      expect(openOutcome('pay bob')).toBeNull();
+      onArrival = took;
+      expect(await pays()).toEqual({ id: expect.stringMatching(/^\w{40}$/) });
+    });
+
+    it('is open when the page was left while it was sent', async () => {
+      onArrival = () => new Promise<Response>(() => {}) as never;
+      void broadcastOperations(pay, wif, 'alice', undefined, 'pay bob').catch(
+        () => {},
+      );
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(openOutcome('pay bob')).not.toBeNull();
+    });
+
+    it('is not open after an outcome', async () => {
+      onArrival = took;
+      await pays();
+      expect(openOutcome('pay bob')).toBeNull();
+      onArrival = refused(-32003, 'Assert Exception:balance >= amount: nil');
+      expect((await pays()).message).toMatch(/^Assert Exception/);
+      expect(openOutcome('pay bob')).toBeNull();
+      onArrival = () => new Response('Bad gateway', { status: 502 });
+      status = 'expired_irreversible';
+      expect((await pays()).message).toMatch(/expired/);
+      expect(openOutcome('pay bob')).toBeNull();
+      status = 'within_reversible_block';
+      expect(await pays()).not.toBeInstanceOf(Error);
+      expect(openOutcome('pay bob')).toBeNull();
+      expect(localStorage).toHaveLength(0);
+    });
+
+    it('is open when another tab sent it while this one asked the chain', async () => {
+      const first = await pays();
+      const [[key, kept]] = Object.entries({ ...localStorage });
+      localStorage.clear();
+      const sent = taken.length;
+      const real = fetch;
+      vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+        localStorage.setItem(key, kept);
+        return real(url, init);
+      });
+      expect((await pays()).id).toBe(first.id);
+      expect(taken).toHaveLength(sent);
+      localStorage.clear();
+      vi.stubGlobal('fetch', async () => {
+        localStorage.setItem(key, kept);
+        throw new TypeError('Failed to fetch');
+      });
+      expect((await pays()).id).toBe(first.id);
+    });
+
+    it('stays open when an older one of the same link is settled', async () => {
+      const older = await pays();
+      localStorage.clear();
+      const newer = await pays();
+      expect(newer.id).not.toBe(older.id);
+      status = 'within_irreversible_block';
+      expect(await ask(older)).toBe('included');
+      expect(openOutcome('pay bob')?.id).toBe(newer.id);
+    });
+
+    it('is given up a day after its expiry, when no node knows it any more', async () => {
+      await pays();
+      vi.setSystemTime('2026-12-25T11:59:00Z');
+      expect(openOutcome('pay bob')).not.toBeNull();
+      vi.setSystemTime('2026-12-25T12:02:00Z');
+      expect(openOutcome('pay bob')).toBeNull();
+    });
+
+    it('is asked about also without a storage', async () => {
+      const denied = () => {
+        throw new DOMException('denied', 'SecurityError');
+      };
+      vi.stubGlobal('localStorage', { getItem: denied, setItem: denied });
+      const open = await pays();
+      expect(open).toBeInstanceOf(UnclearOutcome);
+      expect(openOutcome('pay bob')).toBeNull();
+      status = 'within_irreversible_block';
+      expect(await ask(open)).toBe('included');
     });
   });
 

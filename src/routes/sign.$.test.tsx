@@ -19,6 +19,7 @@ const h = vi.hoisted(() => ({
   > | null,
   signOperations: vi.fn(),
   broadcastOperations: vi.fn(),
+  openOutcome: vi.fn(),
   unlockAccount: vi.fn(),
 }));
 
@@ -77,6 +78,7 @@ vi.mock('@/lib/sign-tx', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/sign-tx')>()),
   signOperations: h.signOperations,
   broadcastOperations: h.broadcastOperations,
+  openOutcome: h.openOutcome,
 }));
 
 import { RPCError } from '@ecency/sdk/hive';
@@ -95,6 +97,7 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue({ id: 'tx1', signature: 'SIG' });
   h.broadcastOperations.mockReset().mockResolvedValue({ id: 'tx1' });
+  h.openOutcome.mockReset().mockReturnValue(null);
   h.unlockAccount.mockReset().mockResolvedValue({});
 });
 
@@ -520,6 +523,21 @@ describe('the signing account is visible', () => {
       expect(screen.getByRole('status')).toBeEmptyDOMElement();
     });
 
+    it('is there again after a reload, instead of the request', async () => {
+      h.openOutcome.mockReturnValue(new UnclearOutcome('f00dfeed', settle));
+      render(<Sign />);
+      expect(screen.getByRole('alert')).toHaveTextContent(/not known yet/i);
+      expect(screen.queryByRole('button', { name: /approve/i })).toBeNull();
+      settle.mockResolvedValue('expired');
+      await userEvent.click(
+        screen.getByRole('button', { name: /check again/i }),
+      );
+      expect(
+        await screen.findByRole('button', { name: /approve/i }),
+      ).toBeEnabled();
+      expect(h.broadcastOperations).not.toHaveBeenCalled();
+    });
+
     it('stays when another account is picked', async () => {
       await pay();
       h.accounts = { selectedAccount: 'bob', unlocked: ['bob'] };
@@ -527,6 +545,71 @@ describe('the signing account is visible', () => {
       expect(screen.getByRole('alert')).toHaveTextContent(/not known yet/i);
       expect(screen.queryByRole('button', { name: /approve/i })).toBeNull();
       h.accounts = { selectedAccount: 'alice', unlocked: ['alice'] };
+    });
+  });
+
+  describe('what a link is remembered by', () => {
+    /** Asked about when the page opens, and passed on when it is approved. */
+    const kept = async (splat: string, search: Record<string, string>) => {
+      h.splat = splat;
+      h.search = search;
+      h.openOutcome.mockClear();
+      h.broadcastOperations.mockClear();
+      const { unmount } = render(<Sign />);
+      await userEvent.click(
+        screen.getByRole('button', { name: /approve|sign/i }),
+      );
+      await waitFor(() =>
+        expect(
+          h.broadcastOperations.mock.calls.length +
+            h.signOperations.mock.calls.length,
+        ).toBeGreaterThan(0),
+      );
+      unmount();
+      const passed = h.broadcastOperations.mock.calls[0]?.[4];
+      expect(h.openOutcome.mock.calls[0]?.[0]).toBe(passed);
+      return passed;
+    };
+    const pay = { to: 'bob', amount: '1.000 HIVE', memo: 'order 7' };
+
+    it('is what it asks for, whatever the way back and the order', async () => {
+      const first = await kept('transfer', pay);
+      expect(first).toMatch(/order 7/);
+      expect(
+        await kept('transfer', {
+          redirect_uri: 'https://shop.example/done?try=2',
+          memo: 'order 7',
+          amount: '1.000 HIVE',
+          to: 'bob',
+        }),
+      ).toBe(first);
+      expect(await kept('transfer', { ...pay, memo: 'order 8' })).not.toBe(
+        first,
+      );
+      expect(await kept('transfer', { ...pay, s: 'alice' })).not.toBe(first);
+    });
+
+    it('does not follow the rate of HP', async () => {
+      const power = { delegatee: 'bob', vesting_shares: '10.000 HP' };
+      h.vests = { rate: 0.0005, ready: true };
+      const first = await kept('delegateVestingShares', power);
+      h.vests = { rate: 0.0006, ready: true };
+      expect(await kept('delegateVestingShares', power)).toBe(first);
+      expect(first).toMatch(/bob/);
+    });
+
+    it('is nothing for a signature alone, or a transaction that keeps its id', async () => {
+      expect(await kept('transfer', { ...pay, nb: '' })).toBeUndefined();
+      const { encodeTx } = await import('@/lib/hive-uri');
+      const uri = encodeTx({
+        ref_block_num: 1,
+        ref_block_prefix: 2,
+        expiration: '2026-12-24T13:00:00',
+        extensions: [],
+        operations: [['transfer', { from: 'alice', ...pay }]],
+      } as never);
+      expect(await kept(uri.replace('hive://sign/', ''), {})).toBeUndefined();
+      expect(h.broadcastOperations).toHaveBeenCalledOnce();
     });
   });
 

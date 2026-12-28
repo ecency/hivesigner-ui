@@ -33,6 +33,7 @@ import { vestsToSpKey } from '@/lib/query-keys';
 import {
   type BroadcastOutcome,
   broadcastOperations,
+  openOutcome,
   resolveSigner,
   signOperations,
   UnclearOutcome,
@@ -176,6 +177,20 @@ function TransactionLink({ id }: { id: string }) {
   );
 }
 
+/**
+ * What a link asks for, whatever its way back is: by this it is known again after
+ * a reload. The rate is fixed, as the amounts of an HP link follow it. Nothing for
+ * what is only signed, and for a prepared transaction: that keeps its id.
+ */
+function askedFor(
+  splat: string,
+  search: Record<string, string>,
+): string | undefined {
+  const request = parseSignRequest(splat, search, 1);
+  if (!request || request.noBroadcast || request.preservedTx) return undefined;
+  return JSON.stringify([request.signer, request.operations]);
+}
+
 function Sign() {
   const { t, i18n } = useTranslation();
   const { _splat } = Route.useParams();
@@ -188,8 +203,10 @@ function Sign() {
   );
   const [outcome, setOutcome] = useState<BroadcastOutcome | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
-  // Sent, and nobody knows whether it arrived.
-  const [unclear, setUnclear] = useState<UnclearOutcome | null>(null);
+  // Sent, now or before a reload, and nobody knows whether it arrived.
+  const [unclear, setUnclear] = useState(() =>
+    openOutcome(askedFor(_splat ?? '', search)),
+  );
   const [isChecking, setIsChecking] = useState(false);
   const [checkedAt, setCheckedAt] = useState('');
   // The account a failure was for. Another one picked in place (#146) does
@@ -281,6 +298,7 @@ function Sign() {
             signingKey,
             selectedAccount,
             req.preservedTx,
+            askedFor(_splat ?? '', search),
           );
       succeed(result, left);
     } catch (e) {
