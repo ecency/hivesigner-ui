@@ -241,6 +241,7 @@
     "unclear_title": "Belum diketahui apakah transaksi Anda berhasil",
     "unclear_hint": "Transaksi sudah dikirim, tetapi tidak ada jawaban. Jangan kirim lagi sebelum Anda mengetahuinya.",
     "check_again": "Periksa lagi",
+    "still_unclear": "Diperiksa pukul {time}. Belum diketahui.",
     "expired": "Transaksi kedaluwarsa dan tidak diproses.",
     "expired_before": "Permintaan ini sudah kedaluwarsa. Jika Anda pernah menyetujuinya, periksa di akun Anda apakah sudah diproses.",
     "error_message": "Pesan kesalahan",

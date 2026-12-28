@@ -243,6 +243,7 @@
     "unclear_title": "It is not known yet whether your transaction went through",
     "unclear_hint": "It was sent, but no answer came back. Do not send it again before you know.",
     "check_again": "Check again",
+    "still_unclear": "Checked at {time}. It is not known yet.",
     "expired": "The transaction expired. It did not go through.",
     "expired_before": "This request has expired. If you approved it before, check your account to see whether it went through.",
     "error_message": "Error message",

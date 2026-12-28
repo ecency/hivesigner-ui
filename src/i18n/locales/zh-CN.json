@@ -241,6 +241,7 @@
     "unclear_title": "尚不清楚您的交易是否已完成",
     "unclear_hint": "交易已发送，但没有收到答复。在确认结果之前，请不要再次发送。",
     "check_again": "再次检查",
+    "still_unclear": "已于 {time} 检查。目前尚不清楚。",
     "expired": "交易已过期，未能完成。",
     "expired_before": "此请求已过期。如果您之前批准过它，请在您的账户中查看是否已完成。",
     "error_message": "错误信息",

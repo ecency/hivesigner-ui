@@ -414,7 +414,10 @@ describe('the signing account is visible', () => {
       settle.mockResolvedValue('unknown');
       await checkAgain();
       await waitFor(() => expect(settle).toHaveBeenCalledOnce());
-      expect(await screen.findByText(/not known yet/i)).toBeInTheDocument();
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        /Checked at .*\d.* not known yet/,
+      );
+      expect(screen.getByRole('alert')).toHaveTextContent(/not known yet/i);
       await checkAgain();
       await waitFor(() => expect(settle).toHaveBeenCalledTimes(2));
       expect(h.broadcastOperations).toHaveBeenCalledOnce();
@@ -479,6 +482,23 @@ describe('the signing account is visible', () => {
       await new Promise((r) => setTimeout(r, 20));
       expect(assign).not.toHaveBeenCalled();
       vi.unstubAllGlobals();
+    });
+
+    it('says that it expired also when another account was picked meanwhile', async () => {
+      const checkAgain = await pay();
+      let land = (_: string) => {};
+      settle.mockImplementation(
+        () =>
+          new Promise((r) => {
+            land = r;
+          }),
+      );
+      await checkAgain();
+      h.accounts = { selectedAccount: 'bob', unlocked: ['bob'] };
+      view.rerender(<Sign />);
+      land('expired');
+      expect(await screen.findByText(/It did not go through/)).toBeVisible();
+      h.accounts = { selectedAccount: 'alice', unlocked: ['alice'] };
     });
 
     it('stays when another account is picked', async () => {

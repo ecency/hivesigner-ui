@@ -245,6 +245,7 @@
     "unclear_title": "Još se ne zna da li je vaša transakcija prošla",
     "unclear_hint": "Poslata je, ali odgovor nije stigao. Ne šaljite je ponovo dok to ne saznate.",
     "check_again": "Proveri ponovo",
+    "still_unclear": "Provereno u {time}. Još se ne zna.",
     "expired": "Transakcija je istekla. Nije izvršena.",
     "expired_before": "Ovaj zahtev je istekao. Ako ste ga već ranije odobrili, proverite na svom nalogu da li je izvršen.",
     "error_message": "Poruka o grešci",

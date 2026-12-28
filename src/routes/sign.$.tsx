@@ -177,7 +177,7 @@ function TransactionLink({ id }: { id: string }) {
 }
 
 function Sign() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { _splat } = Route.useParams();
   const search = Route.useSearch();
   const vestsToSp = useVestsToSp();
@@ -191,6 +191,7 @@ function Sign() {
   // Sent, and nobody knows whether it arrived.
   const [unclear, setUnclear] = useState<UnclearOutcome | null>(null);
   const [isChecking, setIsChecking] = useState(false);
+  const [checkedAt, setCheckedAt] = useState('');
   // The account a failure was for. Another one picked in place (#146) does
   // not inherit it: the screen stays mounted through a switch.
   const [failedFor, setFailedFor] = useState<string | null>(null);
@@ -284,6 +285,7 @@ function Sign() {
       succeed(result, left);
     } catch (e) {
       setFailedFor(selectedAccount);
+      setCheckedAt('');
       if (e instanceof UnclearOutcome) setUnclear(e);
       else fail(e instanceof Error ? e.message : String(e));
     }
@@ -305,10 +307,17 @@ function Sign() {
     setIsChecking(true);
     const settled = await open.settle();
     setIsChecking(false);
-    if (settled === 'unknown') return;
+    if (settled === 'unknown') {
+      setCheckedAt(new Date().toLocaleTimeString(i18n.language));
+      return;
+    }
     setUnclear(null);
     if (settled === 'included') succeed({ id: open.id }, left);
-    else fail(t('sign.expired'));
+    else {
+      // Whichever account is selected by now.
+      setFailedFor(null);
+      fail(t('sign.expired'));
+    }
   }
 
   // The screens below are each a <section>. Keyed apart, React builds the next
@@ -361,6 +370,9 @@ function Sign() {
         >
           {isChecking ? '…' : t('sign.check_again')}
         </button>
+        <output className="block text-sm text-muted">
+          {checkedAt && t('sign.still_unclear', { time: checkedAt })}
+        </output>
       </section>
     );
   }
@@ -514,7 +526,7 @@ function Sign() {
         </pre>
       </details>
 
-      {status === 'error' && failedFor === selectedAccount && (
+      {status === 'error' && [null, selectedAccount].includes(failedFor) && (
         <div role="alert" className={alertError}>
           <div className="font-semibold">{t('sign.failure_title')}</div>
           <div className="mt-1">{`${t('sign.error_message')}: ${errorMsg}`}</div>

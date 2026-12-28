@@ -243,6 +243,7 @@
     "unclear_title": "Het is nog niet bekend of je transactie is aangekomen",
     "unclear_hint": "De transactie is verzonden, maar er kwam geen antwoord. Verstuur deze niet opnieuw voordat je het weet.",
     "check_again": "Opnieuw controleren",
+    "still_unclear": "Gecontroleerd om {time}. Het is nog niet bekend.",
     "expired": "De transactie is verlopen en niet uitgevoerd.",
     "expired_before": "Dit verzoek is verlopen. Als je het al eerder hebt goedgekeurd, kijk dan in je account of het is uitgevoerd.",
     "error_message": "Foutmelding",

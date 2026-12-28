@@ -293,12 +293,17 @@ describe('a broadcast whose answer is lost', () => {
     }
   });
 
-  it('believes the chain, not a node that is behind', async () => {
-    // The first one took it; the next one does not know yet that there is money.
+  /** The first node gives no answer, and the next one refuses. */
+  const lostThenRefused = () => {
     onArrival = () => {
       onArrival = refused(-32003, 'Assert Exception:balance >= amount: nil');
       return new Response('Bad gateway', { status: 502 });
     };
+  };
+
+  it('believes the chain, not a node that is behind', async () => {
+    // The first one took it; the next one does not know yet that there is money.
+    lostThenRefused();
     status = 'unknown';
     setTimeout(() => {
       status = 'within_mempool';
@@ -309,21 +314,42 @@ describe('a broadcast whose answer is lost', () => {
     expect(await send()).toEqual({ id: expect.stringMatching(/^\w{40}$/) });
   });
 
-  it('believes a refusal when nobody knows the transaction either', async () => {
-    onArrival = () => {
-      onArrival = refused(-32003, 'Assert Exception:balance >= amount: nil');
-      return new Response('Bad gateway', { status: 502 });
-    };
+  it('is unclear when one node gave no answer and another one refused, whatever they know', async () => {
+    for (status of ['unknown', 'within_mempool', 'too_old', undefined]) {
+      lostThenRefused();
+      const outcome = await send();
+      expect(outcome).toBeInstanceOf(UnclearOutcome);
+      expect(outcome.answer).toMatch(/nil/);
+    }
+  });
+
+  it('is a failure after that once the chain says that it expired', async () => {
+    lostThenRefused();
     status = 'unknown';
+    setTimeout(() => {
+      status = 'expired_irreversible';
+    }, 20_000);
+    const outcome = await send();
+    expect(outcome).not.toBeInstanceOf(UnclearOutcome);
+    expect(outcome.message).toMatch(/expired/);
+  });
+
+  it('is unclear in time when nobody answers a question about it either', async () => {
+    const real = fetch;
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      if (/broadcast|find_transaction/.test(String(init.body)))
+        await new Promise((resolve) => setTimeout(resolve, 15_000));
+      return real(url, init);
+    });
     const before = Date.now();
     let at = 0;
     const sent = broadcastOperations(pay, wif, 'alice').catch((error) => {
       at = Date.now();
       return error;
     });
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect((await sent).message).toMatch(/nil/);
-    expect(at - before).toBeLessThan(12_000);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(await sent).toBeInstanceOf(UnclearOutcome);
+    expect(at - before).toBeLessThanOrEqual(45_000);
   });
 
   it('is unclear when a node broke down on it instead of refusing it', async () => {
@@ -396,16 +422,6 @@ describe('a broadcast whose answer is lost', () => {
     return sent;
   };
 
-  it('is unclear when a node failed, another one refused and nobody can be asked', async () => {
-    onArrival = () => {
-      onArrival = refused(-32003, 'Assert Exception:balance >= amount: nil');
-      return new Response('Bad gateway', { status: 502 });
-    };
-    const outcome = await send();
-    expect(outcome).toBeInstanceOf(UnclearOutcome);
-    expect(outcome.answer).toMatch(/nil/);
-  });
-
   it('finds what a link brought when it was sent before', async () => {
     onArrival = refused(-32003, 'Assert Exception:balance >= amount: nil');
     status = 'within_reversible_block';
@@ -418,15 +434,6 @@ describe('a broadcast whose answer is lost', () => {
     expect(await approve('2026-12-24T13:00:00')).toEqual({ id });
   });
 
-  it('is a failure when no node answers about a link that expires too late', async () => {
-    // The second time nobody can be asked about it either.
-    for (status of ['unknown', undefined]) {
-      const outcome = await approve('2026-12-26T12:00:00');
-      expect(outcome).not.toBeInstanceOf(UnclearOutcome);
-      expect(outcome.message).toMatch(/No answer/);
-    }
-  });
-
   it('is a failure when every node refuses what a link brought and nobody can be asked', async () => {
     onArrival = refused(-32003, 'Assert Exception:balance >= amount: nil');
     const outcome = await approve('2026-12-24T13:00:00');
@@ -435,10 +442,7 @@ describe('a broadcast whose answer is lost', () => {
   });
 
   it('asks for more than two blocks after a refusal', async () => {
-    onArrival = () => {
-      onArrival = refused(-32003, 'Assert Exception:balance >= amount: nil');
-      return new Response('Bad gateway', { status: 502 });
-    };
+    lostThenRefused();
     status = 'unknown';
     setTimeout(() => {
       status = 'within_mempool';
@@ -505,21 +509,18 @@ describe('a broadcast whose answer is lost', () => {
     expect(taken).toEqual([]);
   });
 
-  it('is a failure at once when a link expires later than the chain allows', async () => {
-    onArrival = refused(
-      -32003,
-      'transaction expiration exception:trx.expiration <= now + 1 day',
-    );
-    const sent = broadcastOperations(
-      pay,
-      wif,
-      'alice',
-      link('2026-12-25T12:01:00'),
-    ).catch((error) => error);
-    await vi.advanceTimersByTimeAsync(5_000);
-    const outcome = await Promise.race([sent, 'still waiting']);
-    expect(outcome).not.toBeInstanceOf(UnclearOutcome);
-    expect(outcome.message).toMatch(/trx.expiration/);
+  it('does not send what expires later than the chain allows', async () => {
+    for (const late of ['2026-12-25T12:00:01', '2026-12-26T12:00:00']) {
+      const sent = broadcastOperations(pay, wif, 'alice', link(late)).catch(
+        (error) => error,
+      );
+      await vi.advanceTimersByTimeAsync(1_000);
+      const outcome = await Promise.race([sent, 'still waiting']);
+      expect(outcome).not.toBeInstanceOf(UnclearOutcome);
+      expect(outcome.message).toMatch(/24 hours/);
+      vi.setSystemTime('2026-12-24T12:00:00Z');
+    }
+    expect(taken).toHaveLength(0);
   });
 
   it('waits for the third node when two do not answer', async () => {

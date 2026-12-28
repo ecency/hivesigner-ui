@@ -127,6 +127,22 @@ function toAmount(value: unknown, vestsToSP: number): string {
 /** The amounts inside `object` fields: exchange_rate, and props of a witness. */
 const INNER_AMOUNTS = ['base', 'quote', 'account_creation_fee'];
 
+function withInnerAmounts(value: Record<string, unknown>, vestsToSP: number) {
+  const object = { ...value };
+  for (const key of INNER_AMOUNTS) {
+    if (!(key in object)) continue;
+    if (/HP\s*$/.test(String(object[key])))
+      throw new Error(`not an amount here: ${object[key]}`);
+    object[key] = toAmount(object[key], vestsToSP);
+  }
+  if (isPlainObject(object.hbd_exchange_rate))
+    object.hbd_exchange_rate = withInnerAmounts(
+      object.hbd_exchange_rate,
+      vestsToSP,
+    );
+  return object;
+}
+
 /** An `object` field: a plain object, or JSON text that parses to one. */
 function toObject(value: unknown): Record<string, unknown> {
   if (isPlainObject(value)) return value;
@@ -203,16 +219,8 @@ export function processValue(
       return String(realValue);
     case 'array':
       return toArray(realValue, fieldName);
-    case 'object': {
-      const object = { ...toObject(realValue) };
-      for (const key of INNER_AMOUNTS) {
-        if (!(key in object)) continue;
-        if (/HP\s*$/.test(String(object[key])))
-          throw new Error(`not an amount here: ${object[key]}`);
-        object[key] = toAmount(object[key], vestsToSP);
-      }
-      return object;
-    }
+    case 'object':
+      return withInnerAmounts(toObject(realValue), vestsToSP);
     case 'json':
       return toJsonText(realValue);
     case 'account':

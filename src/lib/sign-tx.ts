@@ -167,24 +167,25 @@ export class UnclearOutcome extends Error {
 }
 
 /**
- * How long somebody watches a button before they reload and pay again: two
- * nodes that do not answer (15 seconds each) and one that does. The SDK goes
- * on: it looks for the transaction until that has expired, which with the
+ * How long somebody watches a button before they reload and pay again. The SDK
+ * goes on: it looks for the transaction until that has expired, which with the
  * expiration of a /sign/tx link can be a day.
  */
-const LONGEST_WAIT_MS = 40_000;
+const LONGEST_WAIT_MS = 45_000;
+/** Of that: two nodes that do not answer (15 seconds each) and one that does. */
+const LONGEST_SENDING_MS = 35_000;
 /** A block. */
 const CHECK_INTERVAL_MS = 3_000;
 /** The chain takes nothing that expires later than this. */
 const LONGEST_EXPIRATION_MS = 24 * 3600_000;
 
-function patience(): Promise<never> {
-  return new Promise((_, reject) => {
-    setTimeout(
-      () => reject(new Error('No answer from the nodes.')),
-      LONGEST_WAIT_MS,
-    );
-  });
+function noLongerThan<T>(ms: number, answer: Promise<T>): Promise<T> {
+  return Promise.race([
+    answer,
+    new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error('No answer from the nodes.')), ms);
+    }),
+  ]);
 }
 
 /**
@@ -240,7 +241,6 @@ export async function broadcastOperations(
 ): Promise<BroadcastOutcome> {
   const tx = await buildTx(operations, username, preservedTx);
   const { txId } = tx.digest();
-  let isTooFarAhead = false;
   if (preservedTx) {
     // Asked before anything is sent, as buildTx does for the others: without a
     // connection, or too late, a failure is just that.
@@ -255,15 +255,16 @@ export async function broadcastOperations(
         i18n.t(settled === 'expired' ? 'sign.expired' : 'sign.expired_before'),
       );
     }
-    // By both clocks: a node that is behind is no reason to call it failed.
-    isTooFarAhead =
-      expiration - Math.max(now, Date.now()) > LONGEST_EXPIRATION_MS;
+    // By both clocks, as a node can be behind. No node would take it now, but one
+    // could a moment later.
+    if (expiration - Math.max(now, Date.now()) > LONGEST_EXPIRATION_MS)
+      throw new Error('The transaction expires more than 24 hours from now.');
   }
   tx.sign(PrivateKey.fromString(wif));
   const until = Date.now() + LONGEST_WAIT_MS;
   const failuresBefore = failures();
   try {
-    const result = (await Promise.race([tx.broadcast(), patience()])) as {
+    const result = (await noLongerThan(LONGEST_SENDING_MS, tx.broadcast())) as {
       id?: string;
       tx_id?: string;
       block_num?: number;
@@ -275,27 +276,22 @@ export async function broadcastOperations(
       trxNum: result.trx_num,
     };
   } catch (e) {
-    // No node takes one that is too far ahead, whatever became of the answers.
-    if (isRefusal(e) || isTooFarAhead) {
-      const isCertain = failures() === failuresBefore;
+    const inTime = <T>(answer: Promise<T>) =>
+      noLongerThan(until - Date.now(), answer);
+    // A refusal settles it only when no node was asked before that gave no answer:
+    // that one may have taken it, and another one can be behind and not know it.
+    if (isRefusal(e) && failures() === failuresBefore) {
       // What a link brought may have been sent before.
-      if (isCertain && !preservedTx) throw e;
-      // A node that is behind can refuse what the one before it took and gave no
-      // answer about: another one knows it within three blocks.
-      const enough = isCertain ? 0 : Math.min(Date.now() + 9_000, until);
-      let status = await statusOf(tx);
-      while (!/^within_/.test(status) && Date.now() < enough) {
-        await new Promise((resolve) => setTimeout(resolve, CHECK_INTERVAL_MS));
-        status = await statusOf(tx);
-      }
-      // Without any answer nobody knows, unless no node can have taken it.
-      if (!/^within_/.test(status) && (status || isCertain || isTooFarAhead))
-        throw e;
+      const status = preservedTx
+        ? await inTime(statusOf(tx)).catch(() => '')
+        : '';
+      if (!/^within_/.test(status)) throw e;
     }
-    let settled = await lookUp(tx);
-    while (settled === 'unknown' && Date.now() < until) {
+    const look = () => inTime(lookUp(tx)).catch((): Settled => 'unknown');
+    let settled = await look();
+    while (settled === 'unknown' && Date.now() + CHECK_INTERVAL_MS < until) {
       await new Promise((resolve) => setTimeout(resolve, CHECK_INTERVAL_MS));
-      settled = await lookUp(tx);
+      settled = await look();
     }
     if (settled === 'included') return { id: txId };
     if (settled === 'expired')

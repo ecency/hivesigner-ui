@@ -199,6 +199,16 @@ describe('processValue — integers stay inside the range the chain serializes',
         other: 1,
       });
     }
+    // The props of a witness hold the exchange rate one level down.
+    expect(() =>
+      inside('hbd_exchange_rate', { base: '1,5 HBD', quote: '1.000 HIVE' }),
+    ).toThrow(/amount/);
+    expect(
+      inside('hbd_exchange_rate', { base: '0.3 HBD', quote: '1 HIVE' }),
+    ).toEqual({
+      hbd_exchange_rate: { base: '0.300 HBD', quote: '1.000 HIVE' },
+      other: 1,
+    });
     expect(inside('memo', '1,000.000 HBD')).toEqual({
       memo: '1,000.000 HBD',
       other: 1,

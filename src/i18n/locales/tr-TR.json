@@ -243,6 +243,7 @@
     "unclear_title": "İşleminizin gerçekleşip gerçekleşmediği henüz bilinmiyor",
     "unclear_hint": "İşlem gönderildi, ancak yanıt gelmedi. Sonucu öğrenmeden tekrar göndermeyin.",
     "check_again": "Tekrar kontrol et",
+    "still_unclear": "{time} itibarıyla kontrol edildi. Henüz bilinmiyor.",
     "expired": "İşlemin süresi doldu. İşlem gerçekleşmedi.",
     "expired_before": "Bu isteğin süresi doldu. Daha önce onayladıysanız, gerçekleşip gerçekleşmediğini hesabınızdan kontrol edin.",
     "error_message": "Hata mesajı",

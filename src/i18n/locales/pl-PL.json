@@ -247,6 +247,7 @@
     "unclear_title": "Nie wiadomo jeszcze, czy Twoja transakcja została wykonana",
     "unclear_hint": "Została wysłana, ale nie nadeszła odpowiedź. Nie wysyłaj jej ponownie, dopóki tego nie wiesz.",
     "check_again": "Sprawdź ponownie",
+    "still_unclear": "Sprawdzono o {time}. Jeszcze nie wiadomo.",
     "expired": "Transakcja wygasła. Nie została wykonana.",
     "expired_before": "To żądanie wygasło. Jeśli zostało już wcześniej zatwierdzone, sprawdź na swoim koncie, czy zostało wykonane.",
     "error_message": "Komunikat błędu",
