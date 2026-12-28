@@ -254,8 +254,11 @@ describe('a broadcast whose answer is lost', () => {
     expect(await settle()).toBe('unknown');
     status = 'within_irreversible_block';
     expect(await settle()).toBe('included');
-    status = 'expired_reversible';
+    status = 'expired_irreversible';
     expect(await settle()).toBe('expired');
+    // Another branch of the chain can still have it.
+    status = 'expired_reversible';
+    expect(await settle()).toBe('unknown');
     // Known to the node, but in no block yet.
     status = 'within_mempool';
     expect(await settle()).toBe('unknown');
@@ -440,7 +443,7 @@ describe('a broadcast whose answer is lost', () => {
   it('does not send what a link brought too late', async () => {
     for (const expiration of ['2026-12-24T11:59:59', '2026-12-24T12:00:00']) {
       vi.setSystemTime('2026-12-24T12:00:00Z');
-      status = 'expired_reversible';
+      status = 'expired_irreversible';
       const outcome = await approve(expiration);
       expect(outcome).not.toBeInstanceOf(UnclearOutcome);
       expect(outcome.message).toMatch(/expired. It did not go through/);
@@ -449,7 +452,7 @@ describe('a broadcast whose answer is lost', () => {
   });
 
   it('does not know whether an old one went through before', async () => {
-    for (status of ['too_old', undefined]) {
+    for (status of ['too_old', 'expired_reversible', undefined]) {
       const outcome = await approve('2026-12-20T12:00:00');
       expect(outcome).not.toBeInstanceOf(UnclearOutcome);
       expect(outcome.message).toMatch(/expired. If you approved it before/);

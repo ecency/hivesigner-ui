@@ -223,7 +223,7 @@ const failures = () =>
 async function lookUp(tx: Transaction): Promise<Settled> {
   const status = await statusOf(tx);
   if (/^within_.*_block$/.test(status)) return 'included';
-  if (/^expired_/.test(status)) return 'expired';
+  if (status === 'expired_irreversible') return 'expired';
   return 'unknown';
 }
 
