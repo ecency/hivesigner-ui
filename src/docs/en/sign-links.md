@@ -27,7 +27,7 @@ An encoded link carries the operations as JSON, encoded in base64url. It uses th
 
 For `op` and `ops`, Hivesigner builds the transaction around the operations. It fills in the reference block and the expiration.
 
-For `tx`, Hivesigner keeps the transaction's own `ref_block_num`, `ref_block_prefix` and `expiration`. It also keeps the signatures the transaction already carries. This lets several accounts sign one transaction in turn, for an account that several people control. Hivesigner refuses a transaction whose `extensions` list is not empty, and one that expires more than 24 hours from now.
+For `tx`, Hivesigner keeps the transaction's own `ref_block_num`, `ref_block_prefix` and `expiration`. It also keeps the signatures the transaction already carries. This lets several accounts sign one transaction in turn, for an account that several people control. Hivesigner refuses a transaction whose `extensions` list is not empty. It also refuses one that expires more than 24 hours from now.
 
 > **Note:** Hivesigner normalizes some values before it signs, such as amounts and fields left at their defaults. The signed transaction can then have a different id than the one you built. Read the id from the callback.
 

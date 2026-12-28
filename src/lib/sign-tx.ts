@@ -231,6 +231,34 @@ async function lookUp(tx: Transaction): Promise<Settled> {
 }
 
 /**
+ * What links brought and this browser sent, until there is an outcome: ids with
+ * their expiration. Approved again it is the same transaction, and a node that
+ * refuses it then says nothing about what became of it before.
+ */
+const SENT_KEY = 'hs_sent';
+
+function sentLinks(): Record<string, number> {
+  try {
+    return JSON.parse(localStorage.getItem(SENT_KEY) ?? '{}') ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function keepSent(id: string, expiration: number | null) {
+  const others = Object.entries(sentLinks()).filter(
+    ([other, end]) => other !== id && end > Date.now(),
+  );
+  const sent = Object.fromEntries(others);
+  if (expiration) sent[id] = expiration;
+  try {
+    localStorage.setItem(SENT_KEY, JSON.stringify(sent));
+  } catch {
+    // Without storage a reload forgets it.
+  }
+}
+
+/**
  * Build, sign and broadcast the operations through the SDK failover client.
  * `username` resolves `__signer`. Throws the node's error on rejection, and
  * UnclearOutcome when nobody knows whether the transaction arrived.
@@ -263,6 +291,9 @@ export async function broadcastOperations(
       throw new Error('The transaction expires more than 24 hours from now.');
   }
   tx.sign(PrivateKey.fromString(wif));
+  const wasSent = txId in sentLinks();
+  const settle = () => preservedTx && keepSent(txId, null);
+  if (preservedTx) keepSent(txId, chainTime(preservedTx.expiration));
   // Not the time of day: that can be set meanwhile.
   const until = performance.now() + LONGEST_WAIT_MS;
   const failuresBefore = failures();
@@ -273,6 +304,7 @@ export async function broadcastOperations(
       block_num?: number;
       trx_num?: number;
     };
+    settle();
     return {
       id: result.id ?? result.tx_id ?? txId,
       blockNum: result.block_num,
@@ -283,11 +315,14 @@ export async function broadcastOperations(
       noLongerThan(until - performance.now(), answer);
     // A refusal settles it only when no node was asked before that gave no answer:
     // that one may have taken it, and another one can be behind and not know it.
-    if (isRefusal(e) && failures() === failuresBefore) {
+    if (isRefusal(e) && failures() === failuresBefore && !wasSent) {
       // What a link brought may have been sent before. This ends by itself, and
       // is not cut: after a sleep of the page there would be no time left to ask.
       const status = preservedTx ? await statusOf(tx) : '';
-      if (!/^within_/.test(status)) throw e;
+      if (!/^within_/.test(status)) {
+        settle();
+        throw e;
+      }
     }
     const look = () => inTime(lookUp(tx)).catch((): Settled => 'unknown');
     let settled = await look();
@@ -298,6 +333,7 @@ export async function broadcastOperations(
       await new Promise((resolve) => setTimeout(resolve, CHECK_INTERVAL_MS));
       settled = await look();
     }
+    if (settled !== 'unknown') settle();
     if (settled === 'included') return { id: txId };
     if (settled === 'expired')
       throw new Error(i18n.t('sign.expired'), { cause: e });

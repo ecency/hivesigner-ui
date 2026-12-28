@@ -194,6 +194,7 @@ describe('a broadcast whose answer is lost', () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
+    localStorage.clear();
   });
   const send = async () => {
     const sent = broadcastOperations(pay, wif, 'alice').then(
@@ -578,6 +579,46 @@ describe('a broadcast whose answer is lost', () => {
     const outcome = await Promise.race([sent, 'still waiting']);
     expect(outcome).not.toBeInstanceOf(UnclearOutcome);
     expect(outcome.message).toMatch(/balance >= amount/);
+  });
+
+  it('stays open when a link without an answer is approved again after a reload and refused', async () => {
+    status = 'unknown';
+    expect(await approve('2026-12-24T13:00:00')).toBeInstanceOf(UnclearOutcome);
+    onArrival = refused(-32003, 'Assert Exception:balance >= amount: nil');
+    vi.resetModules();
+    const again = await import('./sign-tx');
+    const sent = again
+      .broadcastOperations(pay, wif, 'alice', link('2026-12-24T13:00:00'))
+      .catch((error) => error);
+    await vi.advanceTimersByTimeAsync(60_000);
+    const outcome = await sent;
+    expect(outcome).toBeInstanceOf(again.UnclearOutcome);
+    expect(outcome.answer).toMatch(/balance >= amount/);
+  });
+
+  it('is a failure each time a link is refused that no node ever took', async () => {
+    status = 'unknown';
+    onArrival = refused(-32003, 'Assert Exception:balance >= amount: nil');
+    for (let time = 0; time < 2; time++) {
+      const outcome = await approve('2026-12-24T13:00:00');
+      expect(outcome).not.toBeInstanceOf(UnclearOutcome);
+      expect(outcome.message).toMatch(/balance >= amount/);
+    }
+  });
+
+  it('knows of a link that was left while it was sent', async () => {
+    status = 'unknown';
+    onArrival = () => new Promise<Response>(() => {}) as never;
+    // The page is closed before there is an outcome.
+    void broadcastOperations(
+      pay,
+      wif,
+      'alice',
+      link('2026-12-24T13:00:00'),
+    ).catch(() => {});
+    await vi.advanceTimersByTimeAsync(1_000);
+    onArrival = refused(-32003, 'Assert Exception:balance >= amount: nil');
+    expect(await approve('2026-12-24T13:00:00')).toBeInstanceOf(UnclearOutcome);
   });
 
   it('looks for the answer once the time for sending is over', async () => {
