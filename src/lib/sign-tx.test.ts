@@ -241,8 +241,9 @@ describe('a broadcast whose answer is lost', () => {
   it('is a failure at once when the chain refuses it', async () => {
     for (const refusal of [
       refused(-32003, 'Assert Exception:balance >= amount: no funds'),
+      refused(-32003, 'payer has not enough RC mana for transaction: no funds'),
       refused(-32000, 'missing required active authority:Missing Active'),
-      refused(-32602, 'Invalid params: no funds'),
+      refused(-32000, 'Bad Cast:Invalid cast, no funds'),
     ]) {
       onArrival = refusal;
       const before = Date.now();
@@ -263,6 +264,15 @@ describe('a broadcast whose answer is lost', () => {
       () => new Response('Bad gateway', { status: 502 }),
       refused(-32603, 'Internal Error'),
       refused(1000, 'Request Timeout'),
+      // Of the gateway before the node, which may have passed it on.
+      refused(-32700, 'Unable to send request to endpoint.'),
+      refused(-32600, 'Received an invalid response from the endpoint.'),
+      refused(-32602, 'Unable to parse endpoint data.'),
+      // Of a node that is behind, or not made for this, after one that took it.
+      refused(-32601, 'Method not found'),
+      refused(-32003, 'Assert Exception:Could not find method broadcast'),
+      refused(-32003, 'transaction tapos exception:trx.ref_block_prefix'),
+      refused(-32003, 'transaction expiration exception:now < expiration'),
       () => {
         throw new TypeError('The network connection was lost.');
       },
@@ -275,22 +285,70 @@ describe('a broadcast whose answer is lost', () => {
     }
   });
 
-  it('is a failure on a device that is offline: nothing left it', async () => {
-    vi.stubGlobal('navigator', { onLine: false });
-    onArrival = () => {
+  const link = (expiration: string) => ({
+    ref_block_num: 1,
+    ref_block_prefix: 2,
+    expiration,
+    extensions: [],
+    operations: pay,
+  });
+
+  it('is a failure without a connection: nothing left the device', async () => {
+    vi.stubGlobal('fetch', async () => {
       throw new TypeError('Failed to fetch');
+    });
+    for (const header of [undefined, link('2026-12-25T11:00:00')]) {
+      const sent = broadcastOperations(pay, wif, 'alice', header).catch(
+        (error) => error,
+      );
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect((await sent).message).toBe('Failed to fetch');
+    }
+  });
+
+  it('does not trust a browser that says it is offline', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    expect(await send()).toBeInstanceOf(UnclearOutcome);
+  });
+
+  it('does not send what a link brought too late', async () => {
+    const sent = broadcastOperations(
+      pay,
+      wif,
+      'alice',
+      link('2026-12-24T11:59:59'),
+    ).catch((error) => error);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await sent).not.toBeInstanceOf(UnclearOutcome);
+    expect((await sent).message).toMatch(/expired/);
+    expect(taken).toEqual([]);
+  });
+
+  it('waits for the third node when two do not answer', async () => {
+    let asked = 0;
+    const real = fetch;
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      if (/broadcast/.test(String(init.body)))
+        await new Promise((resolve) =>
+          setTimeout(resolve, ++asked < 3 ? 15_000 : 2_000),
+        );
+      return real(url, init);
+    });
+    onArrival = (id) => {
+      if (asked < 3) throw new DOMException('Too slow.', 'TimeoutError');
+      return Response.json({ jsonrpc: '2.0', id, result: {} });
     };
-    expect((await send()).message).toBe('Failed to fetch');
+    expect(await send()).not.toBeInstanceOf(Error);
+    expect(asked).toBe(3);
   });
 
   it('does not wait for hours when the link brought a late expiration', async () => {
-    const answer = broadcastOperations(pay, wif, 'alice', {
-      ref_block_num: 1,
-      ref_block_prefix: 2,
-      expiration: '2026-12-25T11:00:00',
-      extensions: [],
-      operations: pay,
-    }).catch((error) => error);
+    const answer = broadcastOperations(
+      pay,
+      wif,
+      'alice',
+      link('2026-12-25T11:00:00'),
+    ).catch((error) => error);
     await vi.advanceTimersByTimeAsync(45_000);
     const outcome = await Promise.race([answer, 'still waiting']);
     expect(expiration).toBe('2026-12-25T11:00:00');

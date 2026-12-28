@@ -8,6 +8,7 @@
 // failover callRPC), so this module does not touch them.
 import { PrivateKey, RPCError, Transaction } from '@ecency/sdk/hive';
 import i18n from '@/i18n';
+import { getDynamicGlobalProperties } from './hive';
 import type { Operation, UnresolvedTx } from './hive-uri';
 
 const SIGNER = /__signer/g;
@@ -150,11 +151,12 @@ export class UnclearOutcome extends Error {
 }
 
 /**
- * How long somebody watches a button before they reload and pay again. The SDK
- * goes on: it looks for the transaction until that has expired, which with the
+ * How long somebody watches a button before they reload and pay again: two
+ * nodes that do not answer (15 seconds each) and one that does. The SDK goes
+ * on: it looks for the transaction until that has expired, which with the
  * expiration of a /sign/tx link can be a day.
  */
-const LONGEST_WAIT_MS = 30_000;
+const LONGEST_WAIT_MS = 40_000;
 
 function patience(): Promise<never> {
   return new Promise((_, reject) => {
@@ -166,15 +168,21 @@ function patience(): Promise<never> {
 }
 
 /**
- * The chain does not want it, or the node did not read it. Any other answer is
- * one of a node or gateway that broke down on it, and does not say whether the
- * transaction had been passed on by then.
+ * The chain does not want it: every node would say so. Any other answer is of
+ * one node or its gateway only, and does not say whether the transaction had
+ * been passed on by then, or whether the node asked before took it: one that is
+ * behind does not know the block it refers to, and clocks differ.
  */
 function isRefusal(error: unknown): boolean {
   return (
     error instanceof RPCError &&
-    ([-32003, -32700, -32600, -32601, -32602].includes(error.code) ||
-      /Assert Exception|missing required/i.test(error.message))
+    (error.code === -32003 ||
+      /Assert Exception|missing required|Bad Cast|Parse Error/i.test(
+        error.message,
+      )) &&
+    !/(tapos|transaction expiration) exception|could not find/i.test(
+      error.message,
+    )
   );
 }
 
@@ -201,10 +209,15 @@ export async function broadcastOperations(
   preservedTx?: UnresolvedTx,
 ): Promise<BroadcastOutcome> {
   const tx = await buildTx(operations, username, preservedTx);
+  if (preservedTx) {
+    // Asked before anything is sent, as buildTx does for the others: without a
+    // connection, or too late, a failure is just that.
+    const { time } = await getDynamicGlobalProperties();
+    if (Date.parse(`${preservedTx.expiration}Z`) <= Date.parse(`${time}Z`))
+      throw new Error(i18n.t('sign.expired'));
+  }
   tx.sign(PrivateKey.fromString(wif));
   const { txId } = tx.digest();
-  // Nothing leaves a device that is offline, so then a failure is just that.
-  const isOffline = globalThis.navigator?.onLine === false;
   try {
     const result = (await Promise.race([tx.broadcast(), patience()])) as {
       id?: string;
@@ -218,7 +231,7 @@ export async function broadcastOperations(
       trxNum: result.trx_num,
     };
   } catch (e) {
-    if (isOffline || isRefusal(e)) throw e;
+    if (isRefusal(e)) throw e;
     const settled = await lookUp(tx);
     if (settled === 'included') return { id: txId };
     if (settled === 'expired')
