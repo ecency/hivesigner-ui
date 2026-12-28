@@ -689,23 +689,67 @@ describe('a broadcast whose answer is lost', () => {
       Response.json({ jsonrpc: '2.0', id, result: {} });
     const refusal = refused(-32003, 'Assert Exception:balance >= amount: nil');
     const kept = () =>
-      Object.keys(JSON.parse(localStorage.getItem('hs_sent') ?? '{}'));
+      Object.keys(localStorage)
+        .filter((key) => key.startsWith('hs_sent:'))
+        .map((key) => key.slice('hs_sent:'.length));
 
     it('stays open without a connection, also when another tab sent it meanwhile', async () => {
       expect(await approve('2026-12-24T13:00:00')).toBeInstanceOf(
         UnclearOutcome,
       );
-      const sent = localStorage.getItem('hs_sent') ?? '';
+      const [[key, sent]] = Object.entries({ ...localStorage });
       vi.stubGlobal('fetch', async () => {
-        localStorage.setItem('hs_sent', sent);
+        localStorage.setItem(key, sent);
         throw new TypeError('Failed to fetch');
       });
-      for (const before of [sent, '{}']) {
-        localStorage.setItem('hs_sent', before);
-        expect(await approve('2026-12-24T13:00:00'), before).toBeInstanceOf(
-          UnclearOutcome,
-        );
-      }
+      expect(await approve('2026-12-24T13:00:00')).toBeInstanceOf(
+        UnclearOutcome,
+      );
+      localStorage.clear();
+      expect(await approve('2026-12-24T13:00:00')).toBeInstanceOf(
+        UnclearOutcome,
+      );
+    });
+
+    it('is written alone, as another tab can write about its own link meanwhile', async () => {
+      await approve('2026-12-24T12:30:00');
+      const [first] = kept();
+      const write = vi.spyOn(Storage.prototype, 'setItem');
+      await approve('2026-12-24T12:40:00');
+      const written = write.mock.calls.flat().join();
+      write.mockRestore();
+      expect(written).not.toContain(first);
+      expect(kept()).toHaveLength(2);
+    });
+
+    it('is open when another tab sent it, however alike their random numbers are', async () => {
+      let next = 0.5;
+      const random = vi.spyOn(Math, 'random').mockImplementation(() => {
+        next += 2 ** -40;
+        return next;
+      });
+      status = 'unknown';
+      onArrival = (id) =>
+        new Promise((resolve) =>
+          setTimeout(() => resolve(refusal(id)), 6_000),
+        ) as never;
+      const here = broadcastOperations(
+        pay,
+        wif,
+        'alice',
+        link('2026-12-24T13:00:00'),
+      ).catch((error) => error);
+      await vi.advanceTimersByTimeAsync(1_000);
+      onArrival = () => new Promise<Response>(() => {}) as never;
+      void broadcastOperations(
+        pay,
+        wif,
+        'alice',
+        link('2026-12-24T13:00:00'),
+      ).catch(() => {});
+      await vi.advanceTimersByTimeAsync(60_000);
+      random.mockRestore();
+      expect(await here).toBeInstanceOf(UnclearOutcome);
     });
 
     it('stays open when a node had taken it and another one refuses it', async () => {
@@ -778,12 +822,12 @@ describe('a broadcast whose answer is lost', () => {
     const taken = { id: expect.stringMatching(/^\w{40}$/) };
     onArrival = (id) => Response.json({ jsonrpc: '2.0', id, result: {} });
     expect(await send()).toEqual(taken);
-    expect(localStorage.getItem('hs_sent')).toBeNull();
-    for (const kept of ['"text"', '5', 'true', 'null', '[1]', '{']) {
-      localStorage.setItem('hs_sent', kept);
-      expect(await send(), kept).toEqual(taken);
-      expect(await approve('2026-12-24T23:00:00'), kept).toEqual(taken);
-    }
+    expect(localStorage).toHaveLength(0);
+    localStorage.setItem('hs_sent:other', 'text');
+    localStorage.setItem('theme', 'dark');
+    expect(await approve('2026-12-24T23:00:00')).toEqual(taken);
+    expect(localStorage.getItem('hs_sent:other')).toBeNull();
+    expect(localStorage.getItem('theme')).toBe('dark');
     const denied = () => {
       throw new DOMException('denied', 'SecurityError');
     };

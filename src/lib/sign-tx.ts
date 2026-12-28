@@ -231,30 +231,33 @@ async function lookUp(tx: Transaction): Promise<Settled> {
 }
 
 /**
- * What links brought and this browser sent, until there is an outcome: ids with
- * their expiration. Approved again it is the same transaction, and a node that
- * refuses it then says nothing about what became of it before.
+ * What links brought and this browser sent, until there is an outcome: per id
+ * the expiration and a mark of who sent it. Approved again it is the same
+ * transaction, and a node that refuses it then says nothing about what became of
+ * it before. One entry each, as another tab can write its own meanwhile.
  */
-const SENT_KEY = 'hs_sent';
+const SENT_KEY = 'hs_sent:';
 
-function sentLinks(): Record<string, number> {
+function sentMark(id: string): string | null {
   try {
-    return { ...JSON.parse(localStorage.getItem(SENT_KEY) ?? '{}') };
+    return localStorage.getItem(SENT_KEY + id);
   } catch {
-    return {};
+    return null;
   }
 }
 
-function keepSent(id: string, expiration: number | null) {
-  // A day longer than a block can take it: the clock of the device may be wrong,
-  // and the chain may not have been asked yet.
-  const others = Object.entries(sentLinks()).filter(
-    ([other, end]) => other !== id && end + LONGEST_EXPIRATION_MS > Date.now(),
-  );
-  const sent = Object.fromEntries(others);
-  if (expiration) sent[id] = expiration;
+function keepSent(id: string, mark: string | null) {
   try {
-    localStorage.setItem(SENT_KEY, JSON.stringify(sent));
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(SENT_KEY)) continue;
+      const end = Number.parseInt(localStorage.getItem(key) ?? '', 10);
+      // A day longer than a block can take it: the clock of the device may be
+      // wrong, and the chain may not have been asked yet.
+      if (!(end + LONGEST_EXPIRATION_MS > Date.now()))
+        localStorage.removeItem(key);
+    }
+    if (mark) localStorage.setItem(SENT_KEY + id, mark);
+    else localStorage.removeItem(SENT_KEY + id);
   } catch {
     // Without storage a reload forgets it.
   }
@@ -274,7 +277,7 @@ export async function broadcastOperations(
   const tx = await buildTx(operations, username, preservedTx);
   const { txId } = tx.digest();
   // Read each time: another tab can send it meanwhile.
-  const wasSent = () => txId in sentLinks();
+  const wasSent = () => sentMark(txId) !== null;
   const unclear = (cause?: unknown) =>
     new UnclearOutcome(txId, () => lookUp(tx), { cause });
   if (preservedTx) {
@@ -307,11 +310,11 @@ export async function broadcastOperations(
   }
   tx.sign(PrivateKey.fromString(wif));
   const isFirst = !wasSent();
-  // With a fraction of its own, to see that nobody else sent it since.
+  // With a number of its own, to see that nobody else sent it since.
   const mine = preservedTx
-    ? chainTime(preservedTx.expiration) + Math.random()
+    ? `${chainTime(preservedTx.expiration)} ${Math.random()}`
     : null;
-  if (preservedTx) keepSent(txId, mine);
+  if (mine) keepSent(txId, mine);
   // Not the time of day: that can be set meanwhile.
   const until = performance.now() + LONGEST_WAIT_MS;
   const failuresBefore = failures();
@@ -336,7 +339,7 @@ export async function broadcastOperations(
       // What a link brought may have been sent before. This ends by itself, and
       // is not cut: after a sleep of the page there would be no time left to ask.
       const status = preservedTx ? await statusOf(tx) : '';
-      const isAlone = (sentLinks()[txId] ?? mine) === mine;
+      const isAlone = (sentMark(txId) ?? mine) === mine;
       if (!/^within_/.test(status) && isAlone) {
         // No node has it.
         if (preservedTx) keepSent(txId, null);
