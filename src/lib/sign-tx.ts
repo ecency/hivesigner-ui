@@ -186,7 +186,8 @@ function patience(): Promise<never> {
  * The chain does not want it: every node would say so. Any other answer is of
  * one node or its gateway only, and does not say whether the transaction had
  * been passed on by then, or whether the node asked before took it: one that is
- * behind does not know the block it refers to, and clocks differ.
+ * behind does not know the block it refers to, a busy one does not look at it, and
+ * clocks differ.
  */
 function isRefusal(error: unknown): boolean {
   return (
@@ -195,7 +196,7 @@ function isRefusal(error: unknown): boolean {
       /^(Assert Exception|missing required|Bad Cast|Parse Error)/i.test(
         error.message,
       )) &&
-    !/(tapos|transaction expiration) exception|could not find/i.test(
+    !/(tapos|transaction expiration) exception|could not find|unable to acquire/i.test(
       error.message,
     )
   );

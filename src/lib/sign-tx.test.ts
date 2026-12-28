@@ -302,6 +302,7 @@ describe('a broadcast whose answer is lost', () => {
       refused(-32603, 'Internal Error'),
       refused(-32603, 'Internal Error: the answer had a parse error'),
       refused(-32000, 'Unknown error - parsing rpc message failed'),
+      refused(-32003, 'Unable to acquire WRITE lock'),
       // An answer that is no JSON, in the words of Safari.
       () =>
         Object.assign(new Response('<html>'), {
