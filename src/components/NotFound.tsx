@@ -11,9 +11,11 @@ export function NotFound() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   // The first segment only: enough to see which entry point a link expected.
   const path = pathname.split('/').filter(Boolean)[0] ?? '';
+  // Crawlers open the patterns they find in our script, such as /docs/$.
+  const isPattern = /\$|%24/.test(pathname);
   useEffect(() => {
-    reportIntegrationIssue('route_not_found', { path });
-  }, [path]);
+    if (!isPattern) reportIntegrationIssue('route_not_found', { path });
+  }, [path, isPattern]);
   return (
     <section className={`${page} items-start`}>
       <h1 className={h1}>{t('errors.not_found_title')}</h1>

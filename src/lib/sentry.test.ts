@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   attachClientContext,
   clientFacts,
+  isOfExtension,
   routeFamily,
   sanitizeBreadcrumb,
   sanitizeEvent,
@@ -127,6 +128,34 @@ describe('sanitizeEvent', () => {
     const cyclic: Record<string, unknown> = { extra: {} };
     (cyclic.extra as Record<string, unknown>).self = cyclic;
     expect(() => sanitizeEvent(cyclic as never)).not.toThrow();
+  });
+});
+
+describe('isOfExtension', () => {
+  const rejected = (thrown: unknown) =>
+    ({
+      exception: { values: [{ type: 'UnhandledRejection' }] },
+      extra: { __serialized__: thrown },
+    }) as never;
+
+  it('knows a wallet that rejects in our page with an object of its own', () => {
+    const message = 'The provider is disconnected from all chains.';
+    expect(isOfExtension(rejected({ code: 4900, message }))).toBe(true);
+    expect(isOfExtension(rejected({ code: 4900, message, data: {} }))).toBe(
+      true,
+    );
+  });
+
+  it('leaves everything else', () => {
+    expect(isOfExtension(rejected({ message: 'no code' }))).toBe(false);
+    expect(isOfExtension(rejected({ code: 1 }))).toBe(false);
+    expect(isOfExtension(rejected('text'))).toBe(false);
+    expect(isOfExtension(rejected(null))).toBe(false);
+    expect(
+      isOfExtension({
+        exception: { values: [{ type: 'TypeError', value: 'code' }] },
+      } as never),
+    ).toBe(false);
   });
 });
 
