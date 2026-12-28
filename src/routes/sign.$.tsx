@@ -182,9 +182,11 @@ function TransactionLink({ id }: { id: string }) {
 
 /**
  * What a link asks for, whatever its way back is: by this it is known again after
- * a reload. The rate is fixed, as the amounts of an HP link follow it. Nothing for
- * what is only signed, and for a prepared transaction: that keeps its id. As a
- * digest, as it stays in the browser for a while: a memo is nobody else's business.
+ * a reload. An amount in HP follows the rate of the moment, so it is read at two
+ * fixed rates instead: only an amount in HP differs between them, one in VESTS does
+ * not. Nothing for what is only signed, and for a prepared transaction: that keeps
+ * its id. As a digest, as it stays in the browser for a while: a memo is nobody
+ * else's business.
  */
 function askedFor(
   splat: string,
@@ -192,9 +194,10 @@ function askedFor(
 ): string | undefined {
   const request = parseSignRequest(splat, search, 1);
   if (!request || request.noBroadcast || request.preservedTx) return undefined;
-  const { signer, operations, hpDependent } = request;
+  const { signer, operations } = request;
+  const atTwice = parseSignRequest(splat, search, 2)?.operations;
   return bytesToHex(
-    sha256(utf8ToBytes(JSON.stringify([signer, operations, hpDependent]))),
+    sha256(utf8ToBytes(JSON.stringify([signer, operations, atTwice]))),
   );
 }
 

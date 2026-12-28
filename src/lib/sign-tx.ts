@@ -272,6 +272,27 @@ function keepSent(what: string, mark: string | null) {
   }
 }
 
+/** What one tab writes takes a moment to be seen by the others. */
+const UNTIL_SEEN_MS = 200;
+/** A tab that sleeps can hold up the others. */
+const LONGEST_TURN_MS = 3_000;
+
+/** For a step that reads and writes: the tabs take turns, where the browser knows how. */
+function inTurn(name: string, step: () => void): Promise<void> {
+  const run = () => new Promise<void>((done) => done(step()));
+  if (!navigator.locks) return run();
+  return new Promise((done) => {
+    const late = new AbortController();
+    setTimeout(() => late.abort(), LONGEST_TURN_MS);
+    navigator.locks
+      .request(name, { signal: late.signal }, () => {
+        done(run());
+        return new Promise((next) => setTimeout(next, UNTIL_SEEN_MS));
+      })
+      .catch(() => done(run()));
+  });
+}
+
 /** It failed for certain. Not one that was sent for the same request since. */
 function forget(request: string | undefined, mark: string) {
   if (request && sentMark(request) === mark) keepSent(request, null);
@@ -328,17 +349,20 @@ export async function broadcastOperations(
   request?: string,
 ): Promise<BroadcastOutcome> {
   const before = request && sentMark(request);
-  const tx = await buildTx(operations, username, preservedTx).finally(() => {
-    // Here, or in another tab while this one asked the chain, whatever became of it
-    // there. It also comes before an error, which would read as if the one that was
-    // sent had failed.
+  // Here, or in another tab since the click, whatever became of it there.
+  const throwOpen = () => {
     const mark = request && sentMark(request);
     const open =
       mark && mark !== before
         ? openRequest(request, mark)
         : openOutcome(request);
     if (open) throw open;
-  });
+  };
+  // It also comes before an error, which would read as if the one that was sent had
+  // failed.
+  const tx = await buildTx(operations, username, preservedTx).finally(
+    throwOpen,
+  );
   const { txId } = tx.digest();
   const expiration = chainTime(tx.transaction?.expiration);
   // Read each time: another tab can send it meanwhile.
@@ -380,7 +404,11 @@ export async function broadcastOperations(
   tx.sign(PrivateKey.fromString(wif));
   const isFirst = !wasSent();
   if (preservedTx) keepSent(txId, mine);
-  else if (request) keepSent(request, mine);
+  else if (request)
+    await inTurn(SENT_KEY + request, () => {
+      throwOpen();
+      keepSent(request, mine);
+    });
   // Not the time of day: that can be set meanwhile.
   const until = performance.now() + LONGEST_WAIT_MS;
   const failuresBefore = failures();

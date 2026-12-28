@@ -33,11 +33,16 @@ describe('NotFound', () => {
   describe('what is reported', () => {
     beforeEach(() => report.mockClear());
 
-    it('is an address that somebody was sent to', () => {
-      at.pathname = '/docs/old-page';
-      render(<NotFound />);
-      expect(report).toHaveBeenCalledWith('route_not_found', { path: 'docs' });
-    });
+    it.each(['/docs/old-page', '/docs/cost$estimate'])(
+      'is an address that somebody was sent to: %s',
+      (pathname) => {
+        at.pathname = pathname;
+        render(<NotFound />);
+        expect(report).toHaveBeenCalledWith('route_not_found', {
+          path: 'docs',
+        });
+      },
+    );
 
     it.each(['/docs/$', '/revoke/$username', '/sign/%24'])(
       'is not a pattern that a crawler found in our script: %s',

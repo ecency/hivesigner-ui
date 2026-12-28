@@ -617,6 +617,22 @@ describe('the signing account is visible', () => {
       ).not.toBe(first);
     });
 
+    it('tells which of its amounts is in HP', async () => {
+      const { encodeOps } = await import('@/lib/hive-uri');
+      const both = (bob: string, carol: string) => {
+        const to = (delegatee: string, vesting_shares: string) => [
+          'delegate_vesting_shares',
+          { delegator: '__signer', delegatee, vesting_shares },
+        ];
+        const uri = encodeOps([to('bob', bob), to('carol', carol)] as never);
+        return kept(uri.replace('hive://sign/', ''), {});
+      };
+      const first = await both('10 HP', '20 VESTS');
+      expect(first).toMatch(/^[0-9a-f]{64}$/);
+      expect(await both('10 VESTS', '20 HP')).not.toBe(first);
+      expect(await both('10 HP', '20 VESTS')).toBe(first);
+    });
+
     it('is nothing for a signature alone, or a transaction that keeps its id', async () => {
       expect(await kept('transfer', { ...pay, nb: '' })).toBeUndefined();
       const { encodeTx } = await import('@/lib/hive-uri');

@@ -959,6 +959,69 @@ describe('a broadcast whose answer is lost', () => {
       expect(await pays()).toEqual({ id: expect.stringMatching(/^\w{40}$/) });
     });
 
+    it('is sent once when it is approved twice at the same moment', async () => {
+      onArrival = took;
+      const [one, other] = await Promise.all([pays(), pays()]);
+      expect(taken).toHaveLength(1);
+      expect(one.id).toBe(other.id);
+      expect([one, other].map((it) => it instanceof UnclearOutcome)).toEqual([
+        false,
+        true,
+      ]);
+    });
+
+    describe('in two tabs, which see a moment late what the other one wrote', () => {
+      const inTwoTabs = async () => {
+        onArrival = took;
+        vi.resetModules();
+        const other = await import('./sign-tx');
+        const write = Storage.prototype.setItem;
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+          this: Storage,
+          ...entry
+        ) {
+          setTimeout(() => write.apply(this, entry), 40);
+        });
+        return Promise.all([pays(), pays('pay bob', other)]);
+      };
+      const lock = (request: LockManager['request']) =>
+        Object.defineProperty(navigator, 'locks', {
+          configurable: true,
+          value: { request },
+        });
+      afterEach(() => {
+        Reflect.deleteProperty(navigator, 'locks');
+        vi.mocked(Storage.prototype.setItem).mockRestore?.();
+      });
+
+      it('is sent once', async () => {
+        let last: Promise<unknown> = Promise.resolve();
+        lock((async (name: string, _: LockOptions, step: () => unknown) => {
+          expect(name).toBe('hs_sent:pay bob');
+          last = last.then(step);
+          return last;
+        }) as never);
+        const [one, two] = await inTwoTabs();
+        expect(taken).toHaveLength(1);
+        expect(one).not.toBeInstanceOf(Error);
+        // Of the other tab's own class.
+        expect(two).toBeInstanceOf(Error);
+        expect(two.id).toBe(one.id);
+      });
+
+      it('does not wait for ever for a tab that sleeps', async () => {
+        lock(
+          ((_: string, { signal }: LockOptions) =>
+            new Promise((_, reject) =>
+              signal?.addEventListener('abort', () => reject(signal.reason)),
+            )) as never,
+        );
+        onArrival = took;
+        expect((await pays()).id).toMatch(/^\w{40}$/);
+        expect(taken).toHaveLength(1);
+      });
+    });
+
     it('ends when the clock of the device was days ahead', async () => {
       vi.setSystemTime('2026-12-27T12:00:00Z');
       expect(await pays()).toBeInstanceOf(UnclearOutcome);

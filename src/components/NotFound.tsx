@@ -12,7 +12,7 @@ export function NotFound() {
   // The first segment only: enough to see which entry point a link expected.
   const path = pathname.split('/').filter(Boolean)[0] ?? '';
   // Crawlers open the patterns they find in our script, such as /docs/$.
-  const isPattern = /\$|%24/.test(pathname);
+  const isPattern = /\/(\$|%24)/.test(pathname);
   useEffect(() => {
     if (!isPattern) reportIntegrationIssue('route_not_found', { path });
   }, [path, isPattern]);

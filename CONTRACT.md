@@ -124,8 +124,10 @@ so do it deliberately and say so in the release notes.
 - `localStorage['hs_sent:<sha256 of the request>']` = `<expiration in ms> <transaction id>`, with
   ` seen` after it once the user saw the success; `localStorage['hs_sent:<transaction id>']` =
   `<expiration in ms> <random number>` for a `/sign/tx` link. Written when a transaction is sent, so
-  that a reload does not send it twice. Removed when it failed, or by the next one sent a day after
-  its expiration. Neither keys nor the request are in it.
+  that a reload does not send a second one. A `/sign/tx` link can be approved again: it is the same
+  transaction, and the mark only keeps a refusal from being taken for its outcome. Removed when it
+  failed, or by the next one sent a day after its expiration. Neither keys nor the request are in
+  it.
 
 ## Network
 
