@@ -71,7 +71,7 @@ Add these to the query string of any sign link:
 | `nb` | Sign only. Hivesigner signs the transaction without broadcasting it. Put `{{sig}}` in the callback to receive the signature (see [Callback placeholders](#callback-placeholders)). Any value works, even an empty one (`nb=`). |
 | `s` | The account that must sign. When another account is selected, Hivesigner asks the user to switch to this one. It does not sign with any other account. |
 
-Use an `https://` callback. Hivesigner ignores a callback that is not an `http` or `https` URL and then stays on its own result screen.
+Use an `https://` callback. Hivesigner ignores a callback that is not an `http` or `https` URL, or that has a placeholder in its host name. It then stays on its own result screen.
 
 Hivesigner chooses the key from the operations. There is no parameter to choose it: Hivesigner ignores `authority` (and the `a` parameter of `hive-uri`) on sign links. See [Which key a link needs](#which-key).
 

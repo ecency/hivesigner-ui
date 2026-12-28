@@ -300,6 +300,7 @@ function Sign() {
     if (!selectedAccount || !signingKey || rateBlocked || signerMismatch)
       return;
     setStatus('signing');
+    let result: BroadcastOutcome;
     try {
       // A no_broadcast request only wants a signature; never broadcast it.
       // preservedTx keeps a pre-built /sign/tx transaction's ref-block fields and
@@ -307,7 +308,7 @@ function Sign() {
       // displayOps is the exact array the cards above rendered, already resolved
       // with the same resolver the signer uses (resolving again is a no-op), so
       // what is signed is literally what was shown.
-      const result = req.noBroadcast
+      result = req.noBroadcast
         ? await signOperations(
             displayOps,
             signingKey,
@@ -321,13 +322,15 @@ function Sign() {
             req.preservedTx,
             askedFor(_splat ?? '', search),
           );
-      succeed(result, left);
     } catch (e) {
       setFailedFor(selectedAccount);
       setCheckedAt('');
       if (e instanceof UnclearOutcome) setUnclear(e);
       else fail(e instanceof Error ? e.message : String(e));
+      return;
     }
+    // Out of the try: nothing that goes wrong after this makes it a failure.
+    succeed(result, left);
   }
 
   function succeed(result: BroadcastOutcome, left: () => boolean) {

@@ -907,11 +907,15 @@ describe('a broadcast whose answer is lost', () => {
     // Its page may be gone by then, and the link would ask for the same payment again.
     it.each([
       ['a node took', took, undefined],
-      ['the chain has', undefined, 'within_reversible_block'],
+      [
+        'the chain has',
+        () => new Response('Bad gateway', { status: 502 }),
+        'within_reversible_block',
+      ],
     ])(
       'stays open after a success that nobody saw: %s',
       async (_, answer, said) => {
-        if (answer) onArrival = answer;
+        onArrival = answer;
         status = said;
         const { id } = await pays();
         expect(id).toMatch(/^\w{40}$/);
@@ -928,6 +932,10 @@ describe('a broadcast whose answer is lost', () => {
         successSeen('pay bob', id);
         successSeen('pay bob', id);
         expect(openOutcome('pay bob')).toBeNull();
+        // Another tab may be about to send the same: it has to see this.
+        expect(Object.values({ ...localStorage })).toEqual([
+          expect.stringMatching(/^\d+ \w{40} seen$/),
+        ]);
         onArrival = took;
         expect((await pays()).id).not.toBe(id);
       },

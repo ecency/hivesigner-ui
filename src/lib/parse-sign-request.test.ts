@@ -36,6 +36,15 @@ describe('parseSignRequest — legacy /sign/<op>?params', () => {
     expect(req?.callback).toBe('https://ecency.com/cb');
   });
 
+  it.each([
+    ['https://ecency.com/cb?tx={{id}}', 'https://ecency.com/cb?tx={{id}}'],
+    ['https://{{block}}', undefined],
+    ['https://{{id}}.ecency.com/cb', undefined],
+  ])('takes a way back only with a host of its own: %s', (back, taken) => {
+    const query = { to: 'bob', amount: '1 HIVE', redirect_uri: back };
+    expect(parseSignRequest('transfer', query, 1)?.callback).toBe(taken);
+  });
+
   it('maps a camelCase path to a snake_case op name', () => {
     const req = parseSignRequest(
       'transferToVesting',

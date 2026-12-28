@@ -48,6 +48,8 @@ function safeCallback(cb: string | undefined): string | undefined {
   if (!cb) return undefined;
   try {
     const u = new URL(cb);
+    // With a template in the host it is another host, or none, once that is filled in.
+    if (/[{}]/.test(u.host)) return undefined;
     return u.protocol === 'https:' || u.protocol === 'http:' ? cb : undefined;
   } catch {
     return undefined;

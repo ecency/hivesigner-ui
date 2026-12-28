@@ -772,6 +772,28 @@ describe('the request survives import and unlock', () => {
     vi.unstubAllGlobals();
   });
 
+  it('stays a success when the way back to the app does not work', async () => {
+    h.search = { ...h.search, redirect_uri: 'https://app.example/done' };
+    vi.stubGlobal('location', {
+      ...window.location,
+      assign: () => {
+        throw new Error('refused');
+      },
+    });
+    const thrown = vi.fn((e: PromiseRejectionEvent | Error) => e);
+    process.on('unhandledRejection', thrown);
+    render(<Sign />);
+    await userEvent.click(screen.getByRole('button', { name: /approve/i }));
+    expect(
+      await screen.findByText(/broadcast successfully/i),
+    ).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText(/was not broadcast/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: /approve/i })).toBeNull();
+    process.off('unhandledRejection', thrown);
+    vi.unstubAllGlobals();
+  });
+
   it('signs nothing once another account is selected during the unlock', async () => {
     h.splat = 'transfer';
     h.search = { from: 'alice', to: 'bob', amount: '1.000 HIVE' };
