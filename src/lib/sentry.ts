@@ -178,7 +178,7 @@ export function sanitizeEvent(event: SentryEvent): SentryEvent {
 
 /**
  * A wallet extension that failed in our page: they reject with an object of
- * their own, `{ code, message }`. This app and the SDK reject with Errors.
+ * their own, `{ code, message }`. This app throws nothing like that, nor does the SDK.
  */
 export function isOfExtension(event: SentryEvent): boolean {
   const thrown = event.extra?.__serialized__;

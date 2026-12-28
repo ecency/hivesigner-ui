@@ -121,6 +121,11 @@ so do it deliberately and say so in the release notes.
   memory for the session only.
 - The legacy `localStorage.keychain` is migrated into `vuex__accounts` and deleted.
 - `localStorage.hs_lang` carries the chosen language. The old `settings` blob is not read.
+- `localStorage['hs_sent:<sha256 of the request>']` = `<expiration in ms> <transaction id>`, with
+  ` seen` after it once the user saw the success; `localStorage['hs_sent:<transaction id>']` =
+  `<expiration in ms> <random number>` for a `/sign/tx` link. Written when a transaction is sent, so
+  that a reload does not send it twice. Removed when it failed, or by the next one sent a day after
+  its expiration. Neither keys nor the request are in it.
 
 ## Network
 

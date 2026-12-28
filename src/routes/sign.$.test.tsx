@@ -20,6 +20,7 @@ const h = vi.hoisted(() => ({
   signOperations: vi.fn(),
   broadcastOperations: vi.fn(),
   openOutcome: vi.fn(),
+  successSeen: vi.fn(),
   unlockAccount: vi.fn(),
 }));
 
@@ -79,6 +80,7 @@ vi.mock('@/lib/sign-tx', async (importOriginal) => ({
   signOperations: h.signOperations,
   broadcastOperations: h.broadcastOperations,
   openOutcome: h.openOutcome,
+  successSeen: h.successSeen,
 }));
 
 import { RPCError } from '@ecency/sdk/hive';
@@ -98,6 +100,7 @@ beforeEach(() => {
     .mockResolvedValue({ id: 'tx1', signature: 'SIG' });
   h.broadcastOperations.mockReset().mockResolvedValue({ id: 'tx1' });
   h.openOutcome.mockReset().mockReturnValue(null);
+  h.successSeen.mockReset();
   h.unlockAccount.mockReset().mockResolvedValue({});
 });
 
@@ -410,6 +413,14 @@ describe('the signing account is visible', () => {
         await screen.findByText(/broadcast successfully/i),
       ).toBeInTheDocument();
       expect(h.broadcastOperations).toHaveBeenCalledOnce();
+      const [asked] = h.openOutcome.mock.calls[0];
+      expect(h.successSeen).toHaveBeenCalledWith(asked, 'f00dfeed');
+    });
+
+    it('names the site that it goes back to', async () => {
+      h.search = { ...h.search, redirect_uri: 'https://app.example/done' };
+      await pay();
+      expect(screen.getByText('app.example')).toBeVisible();
     });
 
     it('does not send it anew while that is open', async () => {
@@ -484,6 +495,7 @@ describe('the signing account is visible', () => {
       land('included');
       await new Promise((r) => setTimeout(r, 20));
       expect(assign).not.toHaveBeenCalled();
+      expect(h.successSeen).not.toHaveBeenCalled();
       vi.unstubAllGlobals();
     });
 
@@ -574,7 +586,8 @@ describe('the signing account is visible', () => {
 
     it('is what it asks for, whatever the way back and the order', async () => {
       const first = await kept('transfer', pay);
-      expect(first).toMatch(/order 7/);
+      // Nobody can read the memo in it.
+      expect(first).toMatch(/^[0-9a-f]{64}$/);
       expect(
         await kept('transfer', {
           redirect_uri: 'https://shop.example/done?try=2',
@@ -595,7 +608,13 @@ describe('the signing account is visible', () => {
       const first = await kept('delegateVestingShares', power);
       h.vests = { rate: 0.0006, ready: true };
       expect(await kept('delegateVestingShares', power)).toBe(first);
-      expect(first).toMatch(/bob/);
+      expect(first).toMatch(/^[0-9a-f]{64}$/);
+      expect(
+        await kept('delegateVestingShares', {
+          ...power,
+          vesting_shares: '10.000000 VESTS',
+        }),
+      ).not.toBe(first);
     });
 
     it('is nothing for a signature alone, or a transaction that keeps its id', async () => {
@@ -719,6 +738,37 @@ describe('the request survives import and unlock', () => {
     land();
     await new Promise((r) => setTimeout(r, 20));
     expect(assign).not.toHaveBeenCalled();
+    // Back on the link, it says so instead of asking for it again.
+    expect(h.successSeen).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('a success is seen when it is on the screen, not in a tab behind others', async () => {
+    let isHidden = true;
+    const hidden = vi
+      .spyOn(document, 'hidden', 'get')
+      .mockImplementation(() => isHidden);
+    render(<Sign />);
+    await userEvent.click(screen.getByRole('button', { name: /approve/i }));
+    await screen.findByText(/broadcast successfully/i);
+    expect(h.successSeen).not.toHaveBeenCalled();
+    isHidden = false;
+    document.dispatchEvent(new Event('visibilitychange'));
+    const asked = h.broadcastOperations.mock.calls[0][4];
+    expect(asked).toMatch(/^[0-9a-f]{64}$/);
+    expect(h.successSeen).toHaveBeenCalledWith(asked, 'tx1');
+    hidden.mockRestore();
+  });
+
+  it('a success is seen by the app that the user goes back to', async () => {
+    h.search = { ...h.search, redirect_uri: 'https://app.example/done' };
+    const assign = vi.fn(() => expect(h.successSeen).toHaveBeenCalled());
+    vi.stubGlobal('location', { ...window.location, assign });
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    render(<Sign />);
+    await userEvent.click(screen.getByRole('button', { name: /approve/i }));
+    await waitFor(() => expect(assign).toHaveBeenCalled());
+    hidden.mockRestore();
     vi.unstubAllGlobals();
   });
 

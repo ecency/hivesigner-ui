@@ -7,6 +7,7 @@ import {
   openOutcome,
   resolveSigner,
   signOperations,
+  successSeen,
   UnclearOutcome,
 } from './sign-tx';
 
@@ -797,6 +798,31 @@ describe('a broadcast whose answer is lost', () => {
       expect(kept()).not.toContain(first);
     });
 
+    // By a clock and a node that are behind it expires too late now. It did not then.
+    it('is open also when it seems to expire too late now', async () => {
+      expect(await approve('2026-12-25T11:59:00')).toBeInstanceOf(
+        UnclearOutcome,
+      );
+      vi.setSystemTime('2026-12-24T11:50:00Z');
+      expect(await approve('2026-12-25T11:59:00')).toBeInstanceOf(
+        UnclearOutcome,
+      );
+    });
+
+    it('is open also when a node answers without the time', async () => {
+      await approve('2026-12-24T13:00:00');
+      const real = fetch;
+      vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+        const { id, method } = JSON.parse(String(init.body));
+        return /global_properties/.test(method)
+          ? Response.json({ jsonrpc: '2.0', id, result: null })
+          : real(url, init);
+      });
+      expect(await approve('2026-12-24T13:00:00')).toBeInstanceOf(
+        UnclearOutcome,
+      );
+    });
+
     it('is open when another tab sends it before a node refuses it here', async () => {
       status = 'unknown';
       onArrival = (id) =>
@@ -863,6 +889,7 @@ describe('a broadcast whose answer is lost', () => {
       expect(openOutcome('pay bob')).not.toBeNull();
       status = said;
       expect(await ask(open)).toBe(settled);
+      successSeen('pay bob', open?.id ?? '');
       expect(openOutcome('pay bob')).toBeNull();
       onArrival = took;
       expect(await pays()).toEqual({ id: expect.stringMatching(/^\w{40}$/) });
@@ -877,19 +904,68 @@ describe('a broadcast whose answer is lost', () => {
       expect(openOutcome('pay bob')).not.toBeNull();
     });
 
-    it('is not open after an outcome', async () => {
+    // Its page may be gone by then, and the link would ask for the same payment again.
+    it.each([
+      ['a node took', took, undefined],
+      ['the chain has', undefined, 'within_reversible_block'],
+    ])(
+      'stays open after a success that nobody saw: %s',
+      async (_, answer, said) => {
+        if (answer) onArrival = answer;
+        status = said;
+        const { id } = await pays();
+        expect(id).toMatch(/^\w{40}$/);
+        const open = openOutcome('pay bob');
+        expect(open?.id).toBe(id);
+        const sent = taken.length;
+        expect((await pays()).id).toBe(id);
+        expect(taken).toHaveLength(sent);
+        status = 'within_reversible_block';
+        expect(await ask(open)).toBe('included');
+        expect(openOutcome('pay bob')?.id).toBe(id);
+        successSeen('pay bob', 'f00d');
+        expect(openOutcome('pay bob')?.id).toBe(id);
+        successSeen('pay bob', id);
+        successSeen('pay bob', id);
+        expect(openOutcome('pay bob')).toBeNull();
+        onArrival = took;
+        expect((await pays()).id).not.toBe(id);
+      },
+    );
+
+    it('is not sent when another tab paid while this one asked the chain', async () => {
       onArrival = took;
-      await pays();
+      const real = fetch;
+      const there = `${Date.now() + 60_000} ${'f'.repeat(40)} seen`;
+      vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+        localStorage.setItem('hs_sent:pay bob', there);
+        return real(url, init);
+      });
+      const outcome = await pays();
+      expect(outcome).toBeInstanceOf(UnclearOutcome);
+      expect(outcome.id).toBe('f'.repeat(40));
+      expect(taken).toEqual([]);
+      status = 'within_reversible_block';
+      expect(await ask(outcome)).toBe('included');
+      // Seen before the click, it is no reason to ask.
+      expect(await pays()).toEqual({ id: expect.stringMatching(/^\w{40}$/) });
+    });
+
+    it('ends when the clock of the device was days ahead', async () => {
+      vi.setSystemTime('2026-12-27T12:00:00Z');
+      expect(await pays()).toBeInstanceOf(UnclearOutcome);
+      expect(openOutcome('pay bob')).not.toBeNull();
+      vi.setSystemTime('2026-12-24T12:05:00Z');
       expect(openOutcome('pay bob')).toBeNull();
+    });
+
+    it('is not open after an outcome', async () => {
       onArrival = refused(-32003, 'Assert Exception:balance >= amount: nil');
       expect((await pays()).message).toMatch(/^Assert Exception/);
       expect(openOutcome('pay bob')).toBeNull();
       onArrival = () => new Response('Bad gateway', { status: 502 });
       status = 'expired_irreversible';
       expect((await pays()).message).toMatch(/expired/);
-      expect(openOutcome('pay bob')).toBeNull();
-      status = 'within_reversible_block';
-      expect(await pays()).not.toBeInstanceOf(Error);
       expect(openOutcome('pay bob')).toBeNull();
       expect(localStorage).toHaveLength(0);
     });

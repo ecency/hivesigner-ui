@@ -1,3 +1,5 @@
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
@@ -36,6 +38,7 @@ import {
   openOutcome,
   resolveSigner,
   signOperations,
+  successSeen,
   UnclearOutcome,
 } from '@/lib/sign-tx';
 import { useAccounts } from '@/lib/use-accounts';
@@ -180,7 +183,8 @@ function TransactionLink({ id }: { id: string }) {
 /**
  * What a link asks for, whatever its way back is: by this it is known again after
  * a reload. The rate is fixed, as the amounts of an HP link follow it. Nothing for
- * what is only signed, and for a prepared transaction: that keeps its id.
+ * what is only signed, and for a prepared transaction: that keeps its id. As a
+ * digest, as it stays in the browser for a while: a memo is nobody else's business.
  */
 function askedFor(
   splat: string,
@@ -188,7 +192,10 @@ function askedFor(
 ): string | undefined {
   const request = parseSignRequest(splat, search, 1);
   if (!request || request.noBroadcast || request.preservedTx) return undefined;
-  return JSON.stringify([request.signer, request.operations]);
+  const { signer, operations, hpDependent } = request;
+  return bytesToHex(
+    sha256(utf8ToBytes(JSON.stringify([signer, operations, hpDependent]))),
+  );
 }
 
 function Sign() {
@@ -202,6 +209,8 @@ function Sign() {
     'idle',
   );
   const [outcome, setOutcome] = useState<BroadcastOutcome | null>(null);
+  // Not on the way to another page when it went through.
+  const [isStaying, setIsStaying] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   // Sent, now or before a reload, and nobody knows whether it arrived.
   const [unclear, setUnclear] = useState(() =>
@@ -216,6 +225,18 @@ function Sign() {
   // user switched account or went elsewhere; it must not act, or pull them
   // to the callback, then.
   const leave = useLeaveLatch();
+
+  // Shown in a tab that nobody looks at, a success is not seen yet.
+  useEffect(() => {
+    if (!outcome || !isStaying) return;
+    const see = () => {
+      if (!document.hidden)
+        successSeen(askedFor(_splat ?? '', search), outcome.id);
+    };
+    see();
+    document.addEventListener('visibilitychange', see);
+    return () => document.removeEventListener('visibilitychange', see);
+  }, [outcome, isStaying, _splat, search]);
 
   const request = parseSignRequest(_splat ?? '', search, vestsToSp.rate);
 
@@ -311,8 +332,12 @@ function Sign() {
 
   function succeed(result: BroadcastOutcome, left: () => boolean) {
     setOutcome(result);
+    setIsStaying(!left());
     setStatus('done');
-    if (req.callback && !left()) redirectToCallback(req.callback, result);
+    if (!req.callback || left()) return;
+    // The app takes over from here.
+    successSeen(askedFor(_splat ?? '', search), result.id);
+    redirectToCallback(req.callback, result);
   }
 
   function fail(message: string) {
@@ -372,6 +397,11 @@ function Sign() {
           <div className="font-semibold">{t('sign.unclear_title')}</div>
           <div className="mt-1">{t('sign.unclear_hint')}</div>
         </div>
+        {host && (
+          <div className={alertWarn}>
+            <Sentence k="sign.going_redirect_to" values={{ host }} bold />
+          </div>
+        )}
         <div className={`${card} text-sm`}>
           {t('sign.transaction_id')}: <TransactionLink id={unclear.id} />
           {unclear.answer && (
