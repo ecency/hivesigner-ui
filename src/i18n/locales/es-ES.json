@@ -244,6 +244,7 @@
     "unclear_hint": "Se envió, pero no llegó ninguna respuesta. No la envíes de nuevo antes de saberlo.",
     "check_again": "Comprobar de nuevo",
     "expired": "La transacción caducó. No se realizó.",
+    "expired_before": "Esta solicitud ha caducado. Si ya la aprobaste antes, comprueba en tu cuenta si se realizó.",
     "error_message": "Mensaje de error",
     "transaction_id": "ID de transacción",
     "acts_as": "Esta solicitud no actúa en nombre de {account}, sino en nombre de {actors}. Continúa solo si administras esa cuenta.",

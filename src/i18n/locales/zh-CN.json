@@ -242,6 +242,7 @@
     "unclear_hint": "交易已发送，但没有收到答复。在确认结果之前，请不要再次发送。",
     "check_again": "再次检查",
     "expired": "交易已过期，未能完成。",
+    "expired_before": "此请求已过期。如果您之前批准过它，请在您的账户中查看是否已完成。",
     "error_message": "错误信息",
     "transaction_id": "交易 ID",
     "acts_as": "此操作不是以 {account} 的身份执行，而是以 {actors} 的身份执行。只有在您同时管理该账户时才可继续。",

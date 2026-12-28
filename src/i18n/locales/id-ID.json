@@ -242,6 +242,7 @@
     "unclear_hint": "Transaksi sudah dikirim, tetapi tidak ada jawaban. Jangan kirim lagi sebelum Anda mengetahuinya.",
     "check_again": "Periksa lagi",
     "expired": "Transaksi kedaluwarsa dan tidak diproses.",
+    "expired_before": "Permintaan ini sudah kedaluwarsa. Jika Anda pernah menyetujuinya, periksa di akun Anda apakah sudah diproses.",
     "error_message": "Pesan kesalahan",
     "transaction_id": "ID transaksi",
     "acts_as": "Permintaan ini tidak bertindak atas nama {account}, melainkan atas nama {actors}. Lanjutkan hanya jika Anda juga mengelola akun tersebut.",

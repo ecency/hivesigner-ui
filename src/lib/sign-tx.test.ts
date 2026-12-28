@@ -159,6 +159,8 @@ describe('a broadcast whose answer is lost', () => {
   const taken: string[] = [];
 
   beforeEach(() => {
+    // Not the zone of the chain, whose times do not name theirs.
+    vi.stubEnv('TZ', 'Asia/Kolkata');
     vi.useFakeTimers({ now: Date.parse('2026-12-24T12:00:00Z') });
     status = undefined;
     taken.length = 0;
@@ -189,6 +191,7 @@ describe('a broadcast whose answer is lost', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
   const send = async () => {
     const sent = broadcastOperations(pay, wif, 'alice').then(
@@ -283,11 +286,29 @@ describe('a broadcast whose answer is lost', () => {
     }
   });
 
+  it('believes the chain, not a node that is behind', async () => {
+    // The first one took it; the next one does not know yet that there is money.
+    onArrival = refused(-32003, 'Assert Exception:balance >= amount: no funds');
+    status = 'within_mempool';
+    setTimeout(() => {
+      status = 'within_reversible_block';
+    }, 4_000);
+    expect(await send()).toEqual({ id: expect.stringMatching(/^\w{40}$/) });
+  });
+
   it('is unclear when a node broke down on it instead of refusing it', async () => {
     for (const breakdown of [
       () => new Response('Bad gateway', { status: 502 }),
       refused(-32603, 'Internal Error'),
       refused(-32603, 'Internal Error: the answer had a parse error'),
+      refused(-32000, 'Unknown error - parsing rpc message failed'),
+      // An answer that is no JSON, in the words of Safari.
+      () =>
+        Object.assign(new Response('<html>'), {
+          json: async () => {
+            throw new SyntaxError("JSON Parse error: Unrecognized token '<'");
+          },
+        }),
       refused(1000, 'Request Timeout'),
       // Of the gateway before the node, which may have passed it on.
       refused(-32700, 'Unable to send request to endpoint.'),
@@ -336,30 +357,56 @@ describe('a broadcast whose answer is lost', () => {
     expect(await send()).toBeInstanceOf(UnclearOutcome);
   });
 
-  it('does not send what a link brought too late', async () => {
-    const sent = broadcastOperations(
-      pay,
-      wif,
-      'alice',
-      link('2026-12-24T11:59:59'),
-    ).catch((error) => error);
+  const approve = async (expiration: string) => {
+    const sent = broadcastOperations(pay, wif, 'alice', link(expiration)).catch(
+      (error) => error,
+    );
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(await sent).not.toBeInstanceOf(UnclearOutcome);
-    expect((await sent).message).toMatch(/expired/);
+    return sent;
+  };
+
+  it('does not send what a link brought too late', async () => {
+    for (const expiration of ['2026-12-24T11:59:59', '2026-12-24T12:00:00']) {
+      vi.setSystemTime('2026-12-24T12:00:00Z');
+      status = 'expired_reversible';
+      const outcome = await approve(expiration);
+      expect(outcome).not.toBeInstanceOf(UnclearOutcome);
+      expect(outcome.message).toMatch(/expired. It did not go through/);
+    }
+    expect(taken).toEqual([]);
+  });
+
+  it('does not know whether an old one went through before', async () => {
+    for (status of ['too_old', undefined]) {
+      const outcome = await approve('2026-12-20T12:00:00');
+      expect(outcome).not.toBeInstanceOf(UnclearOutcome);
+      expect(outcome.message).toMatch(/expired. If you approved it before/);
+    }
+    expect(taken).toEqual([]);
+  });
+
+  it('sends one that has some seconds left', async () => {
+    onArrival = (id) => Response.json({ jsonrpc: '2.0', id, result: {} });
+    expect(await approve('2026-12-24T12:00:30')).not.toBeInstanceOf(Error);
+    expect(taken).toHaveLength(1);
+  });
+
+  it('refuses an expiration that would be signed as another one', async () => {
+    for (const expiration of ['2026-12-25T11:00:00Z', 'soon', undefined]) {
+      expect((await approve(expiration as string)).message).toMatch(/invalid/);
+      await expect(
+        signOperations(pay, wif, 'alice', link(expiration as string)),
+      ).rejects.toThrow(/invalid/);
+    }
     expect(taken).toEqual([]);
   });
 
   it('is a success when what a link brought is on chain already', async () => {
     // Approved, and approved again later on from the same link.
     status = 'within_irreversible_block';
-    const sent = broadcastOperations(
-      pay,
-      wif,
-      'alice',
-      link('2026-12-24T11:59:59'),
-    ).catch((error) => error);
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(await sent).toEqual({ id: expect.stringMatching(/^\w{40}$/) });
+    expect(await approve('2026-12-24T11:59:59')).toEqual({
+      id: expect.stringMatching(/^\w{40}$/),
+    });
     expect(taken).toEqual([]);
   });
 

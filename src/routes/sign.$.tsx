@@ -349,7 +349,7 @@ function Sign() {
           {t('sign.transaction_id')}: <TransactionLink id={unclear.id} />
           {unclear.answer && (
             <div className="mt-1 break-words" translate="no">
-              {unclear.answer}
+              {`${t('sign.error_message')}: ${unclear.answer}`}
             </div>
           )}
         </div>

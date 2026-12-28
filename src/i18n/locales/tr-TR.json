@@ -244,6 +244,7 @@
     "unclear_hint": "İşlem gönderildi, ancak yanıt gelmedi. Sonucu öğrenmeden tekrar göndermeyin.",
     "check_again": "Tekrar kontrol et",
     "expired": "İşlemin süresi doldu. İşlem gerçekleşmedi.",
+    "expired_before": "Bu isteğin süresi doldu. Daha önce onayladıysanız, gerçekleşip gerçekleşmediğini hesabınızdan kontrol edin.",
     "error_message": "Hata mesajı",
     "transaction_id": "İşlem kimliği",
     "acts_as": "Bu işlem {account} hesabı adına değil, {actors} adına gerçekleştirilir. Yalnızca o hesabı da siz yönetiyorsanız devam edin.",

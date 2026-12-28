@@ -242,6 +242,7 @@
     "unclear_hint": "Giao dịch đã được gửi nhưng không có phản hồi. Đừng gửi lại trước khi bạn biết kết quả.",
     "check_again": "Kiểm tra lại",
     "expired": "Giao dịch đã hết hạn và không được thực hiện.",
+    "expired_before": "Yêu cầu này đã hết hạn. Nếu bạn đã chấp thuận nó trước đây, hãy kiểm tra trong tài khoản xem nó đã được thực hiện chưa.",
     "error_message": "Thông báo lỗi",
     "transaction_id": "ID giao dịch",
     "acts_as": "Yêu cầu này không thực hiện thao tác dưới danh nghĩa {account} mà dưới danh nghĩa {actors}. Chỉ tiếp tục nếu bạn cũng quản lý tài khoản đó.",

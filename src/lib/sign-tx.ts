@@ -45,6 +45,9 @@ export function resolveSigner(
   ]);
 }
 
+/** The chain writes its times in UTC without saying so. */
+const chainTime = (time: unknown) => Date.parse(`${time}Z`);
+
 /** A whole pre-built transaction with `__signer` resolved throughout. */
 function resolveTx(tx: UnresolvedTx, username: string): UnresolvedTx {
   return resolvePlaceholders(tx, username) as UnresolvedTx;
@@ -82,6 +85,9 @@ async function buildTx(
   preservedTx?: UnresolvedTx,
 ): Promise<Transaction> {
   if (preservedTx) {
+    // Otherwise the SDK signs the year 1970 instead.
+    if (Number.isNaN(chainTime(preservedTx.expiration)))
+      throw new Error(i18n.t('errors.unknown'));
     const existing = preservedTx.signatures;
     const tx = resolveTx(
       {
@@ -195,14 +201,19 @@ function isRefusal(error: unknown): boolean {
   );
 }
 
-async function lookUp(tx: Transaction): Promise<Settled> {
+/** What the chain calls it; empty when nobody could be asked. */
+async function statusOf(tx: Transaction): Promise<string> {
   try {
-    const status = (await tx.checkStatus())?.status ?? '';
-    if (/^within_.*_block$/.test(status)) return 'included';
-    if (/^expired_/.test(status)) return 'expired';
+    return (await tx.checkStatus())?.status ?? '';
   } catch {
-    // Nobody could be asked.
+    return '';
   }
+}
+
+async function lookUp(tx: Transaction): Promise<Settled> {
+  const status = await statusOf(tx);
+  if (/^within_.*_block$/.test(status)) return 'included';
+  if (/^expired_/.test(status)) return 'expired';
   return 'unknown';
 }
 
@@ -224,12 +235,15 @@ export async function broadcastOperations(
     // Asked before anything is sent, as buildTx does for the others: without a
     // connection, or too late, a failure is just that.
     const { time } = await getDynamicGlobalProperties();
-    const now = Date.parse(`${time}Z`);
-    const expiration = Date.parse(`${preservedTx.expiration}Z`);
+    const now = chainTime(time);
+    const expiration = chainTime(preservedTx.expiration);
     if (expiration <= now) {
-      // Unless the same link was approved before.
-      if ((await lookUp(tx)) === 'included') return { id: txId };
-      throw new Error(i18n.t('sign.expired'));
+      // The same link may have been approved before.
+      const settled = await lookUp(tx);
+      if (settled === 'included') return { id: txId };
+      throw new Error(
+        i18n.t(settled === 'expired' ? 'sign.expired' : 'sign.expired_before'),
+      );
     }
     // By both clocks: a node that is behind is no reason to call it failed.
     isTooFarAhead =
@@ -250,7 +264,10 @@ export async function broadcastOperations(
       trxNum: result.trx_num,
     };
   } catch (e) {
-    if (isRefusal(e) || (isTooFarAhead && e instanceof RPCError)) throw e;
+    if (isRefusal(e) || (isTooFarAhead && e instanceof RPCError)) {
+      // A node that is behind can refuse what the one before it took.
+      if (!/^within_/.test(await statusOf(tx))) throw e;
+    }
     let settled = await lookUp(tx);
     while (settled === 'unknown' && Date.now() < until) {
       await new Promise((resolve) => setTimeout(resolve, CHECK_INTERVAL_MS));

@@ -244,6 +244,7 @@
     "unclear_hint": "Sie wurde gesendet, aber es kam keine Antwort. Senden Sie sie nicht erneut, bevor Sie es wissen.",
     "check_again": "Erneut prüfen",
     "expired": "Die Transaktion ist abgelaufen. Sie wurde nicht ausgeführt.",
+    "expired_before": "Diese Anfrage ist abgelaufen. Wenn du sie schon einmal bestätigt hast, sieh in deinem Konto nach, ob sie ausgeführt wurde.",
     "error_message": "Fehlermeldung",
     "transaction_id": "Transaktions-ID",
     "acts_as": "Diese Anfrage handelt nicht im Namen von {account}, sondern im Namen von {actors}. Fahren Sie nur fort, wenn Sie dieses Konto verwalten.",
