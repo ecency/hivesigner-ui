@@ -136,14 +136,14 @@ posting токен позволява на API да излъчва тези оп
 | `comment` | `author` |
 | `delete_comment` | `author` |
 | `comment_options` | `author` |
-| `custom_json` | Първият акаунт в `required_posting_auths` |
+| `custom_json` | Единственият акаунт в `required_posting_auths` |
 | `claim_reward_balance` | `account` |
 | `account_update2` | `account` |
 
 - **Всяка друга операция** се отказва с `invalid_scope`. `login` токен не позволява никаква операция.
 - **Операция за друг акаунт** се отказва с `unauthorized_client`. Токенът излъчва само за собствения си потребител.
 - **`account_update2`** може да променя само метаданните на акаунта. Операция с поле `owner`, `active` или `posting` се отказва с `unauthorized_client`.
-- **`custom_json`**: оставете `required_auths` празно. API подписва с posting правомощия, затова операция, която изисква active правомощия, се проваля в мрежата.
+- **`custom_json`**: оставете `required_auths` празно. API подписва с posting правомощия, затова операция, която посочва акаунт там, се отказва с `unauthorized_client`.
 
 Преводите и другите операции с портфейла изискват active ключа на потребителя. Изпращайте ги вместо това като [връзки за подпис](/docs/sign-links).
 

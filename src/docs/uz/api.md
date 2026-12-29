@@ -136,14 +136,14 @@ Posting tokeni API'ga faqat shu amallarni yuborishga ruxsat beradi, boshqasiga e
 | `comment` | `author` |
 | `delete_comment` | `author` |
 | `comment_options` | `author` |
-| `custom_json` | `required_posting_auths` dagi birinchi hisob |
+| `custom_json` | `required_posting_auths` dagi yagona hisob |
 | `claim_reward_balance` | `account` |
 | `account_update2` | `account` |
 
 - **Boshqa har qanday amal** `invalid_scope` bilan rad etiladi. `login` tokeni hech qanday amalga ruxsat bermaydi.
 - **Boshqa hisob uchun amal** `unauthorized_client` bilan rad etiladi. Token faqat oʻz foydalanuvchisi nomidan tranzaksiya yuboradi.
 - **`account_update2`** faqat hisobning profil maʼlumotlarini oʻzgartira oladi. `owner`, `active` yoki `posting` maydoni bor amal `unauthorized_client` bilan rad etiladi.
-- **`custom_json`**: `required_auths` maydonini boʻsh qoldiring. API posting vakolati bilan imzolaydi, shuning uchun active vakolat talab qiladigan amal tarmoqda muvaffaqiyatsiz tugaydi.
+- **`custom_json`**: `required_auths` maydonini boʻsh qoldiring. API posting vakolati bilan imzolaydi, shuning uchun u yerda hisob koʻrsatilgan amal `unauthorized_client` bilan rad etiladi.
 
 Pul oʻtkazmalari va hamyon bilan bogʻliq boshqa amallar foydalanuvchining active kalitini talab qiladi. Ularni buning oʻrniga [imzo havolasi](/docs/sign-links) sifatida yuboring.
 

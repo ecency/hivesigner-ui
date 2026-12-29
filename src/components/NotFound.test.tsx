@@ -1,10 +1,20 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n';
 
-vi.mock('@tanstack/react-router', async () =>
-  (await import('../test-router-mock')).routerMock(),
-);
+const { report, at } = vi.hoisted(() => ({
+  report: vi.fn(),
+  at: { pathname: '/nowhere' },
+}));
+vi.mock('@tanstack/react-router', async () => ({
+  ...(await import('../test-router-mock')).routerMock(),
+  useRouterState: ({ select }: { select: (s: unknown) => unknown }) =>
+    select({ location: at }),
+}));
+vi.mock('@/lib/integration-signal', async (original) => ({
+  ...(await original<object>()),
+  reportIntegrationIssue: report,
+}));
 
 import { NotFound } from './NotFound';
 
@@ -17,6 +27,31 @@ describe('NotFound', () => {
     expect(screen.getByRole('link', { name: /home page/i })).toHaveAttribute(
       'href',
       '/',
+    );
+  });
+
+  describe('what is reported', () => {
+    beforeEach(() => report.mockClear());
+
+    it.each(['/docs/old-page', '/docs/cost$estimate'])(
+      'is an address that somebody was sent to: %s',
+      (pathname) => {
+        at.pathname = pathname;
+        render(<NotFound />);
+        expect(report).toHaveBeenCalledWith('route_not_found', {
+          path: 'docs',
+        });
+      },
+    );
+
+    it.each(['/docs/$', '/revoke/$username', '/sign/%24'])(
+      'is not a pattern that a crawler found in our script: %s',
+      (pathname) => {
+        at.pathname = pathname;
+        render(<NotFound />);
+        expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
+        expect(report).not.toHaveBeenCalled();
+      },
     );
   });
 });

@@ -63,6 +63,8 @@ so do it deliberately and say so in the release notes.
   else, an empty operation list, or a field that cannot be coerced to its schema type (an
   integer that is not a number, a malformed amount) is refused with an invalid-request error and
   a Report button, and never signed.
+- An amount is one plain decimal number and one symbol (HIVE, HBD, VESTS, HP, or the old names
+  STEEM and SBD, read as HIVE and HBD). Anything else is refused, never read in part.
 - Amount rendering: VESTS and HP to 6 decimals, HIVE and HBD to 3; HP converts through dynamic
   global properties.
 - Required authority: the one every operation in the transaction needs (`custom_json` needs
@@ -119,6 +121,13 @@ so do it deliberately and say so in the release notes.
   memory for the session only.
 - The legacy `localStorage.keychain` is migrated into `vuex__accounts` and deleted.
 - `localStorage.hs_lang` carries the chosen language. The old `settings` blob is not read.
+- `localStorage['hs_sent:<sha256 of the request>']` = `<expiration in ms> <transaction id>`, with
+  ` seen` after it once the user saw the success; `localStorage['hs_sent:<transaction id>']` =
+  `<expiration in ms> <random number>` for a `/sign/tx` link. Written when a transaction is sent, so
+  that a reload does not send a second one. A `/sign/tx` link can be approved again: it is the same
+  transaction, and the mark only keeps a refusal from being taken for its outcome. Removed when it
+  failed, or by the next one sent a day after its expiration. Neither keys nor the request are in
+  it.
 
 ## Network
 

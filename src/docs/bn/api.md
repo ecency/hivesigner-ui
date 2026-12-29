@@ -136,14 +136,14 @@ curl -X POST https://hivesigner.com/api/broadcast \
 | `comment` | `author` |
 | `delete_comment` | `author` |
 | `comment_options` | `author` |
-| `custom_json` | `required_posting_auths`-এর প্রথম অ্যাকাউন্ট |
+| `custom_json` | `required_posting_auths`-এর একমাত্র অ্যাকাউন্ট |
 | `claim_reward_balance` | `account` |
 | `account_update2` | `account` |
 
 - **অন্য যে কোনো অপারেশন** `invalid_scope` দিয়ে প্রত্যাখ্যাত হয়। `login` টোকেন কোনো অপারেশনই অনুমোদন করে না।
 - **অন্য অ্যাকাউন্টের জন্য অপারেশন** `unauthorized_client` দিয়ে প্রত্যাখ্যাত হয়। টোকেন সবসময় শুধু তার নিজের ব্যবহারকারীর হয়েই ব্রডকাস্ট করে।
 - **`account_update2`** শুধু অ্যাকাউন্টের মেটাডেটাই বদলাতে পারে। `owner`, `active` বা `posting` ফিল্ড আছে এমন অপারেশন `unauthorized_client` দিয়ে প্রত্যাখ্যাত হয়।
-- **`custom_json`**: `required_auths` ফাঁকা রাখুন। API পোস্টিং কর্তৃত্ব দিয়ে সাইন করে, তাই অ্যাক্টিভ কর্তৃত্ব লাগে এমন অপারেশন নেটওয়ার্কে ব্যর্থ হয়।
+- **`custom_json`**: `required_auths` ফাঁকা রাখুন। API পোস্টিং কর্তৃত্ব দিয়ে সাইন করে, তাই সেখানে কোনো অ্যাকাউন্টের নাম থাকলে অপারেশনটি `unauthorized_client` দিয়ে প্রত্যাখ্যান করা হয়।
 
 স্থানান্তর আর অন্যান্য ওয়ালেট অপারেশনের জন্য ব্যবহারকারীর অ্যাক্টিভ কী লাগে। সেগুলো বরং [সাইন লিংক](/docs/sign-links) হিসেবে পাঠান।
 

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentType } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,6 +19,8 @@ const h = vi.hoisted(() => ({
   > | null,
   signOperations: vi.fn(),
   broadcastOperations: vi.fn(),
+  openOutcome: vi.fn(),
+  successSeen: vi.fn(),
   unlockAccount: vi.fn(),
 }));
 
@@ -77,8 +79,12 @@ vi.mock('@/lib/sign-tx', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/sign-tx')>()),
   signOperations: h.signOperations,
   broadcastOperations: h.broadcastOperations,
+  openOutcome: h.openOutcome,
+  successSeen: h.successSeen,
 }));
 
+import { RPCError } from '@ecency/sdk/hive';
+import { UnclearOutcome } from '@/lib/sign-tx';
 import { Route } from './sign.$';
 
 const Sign = (Route as unknown as { component: ComponentType }).component;
@@ -93,6 +99,8 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue({ id: 'tx1', signature: 'SIG' });
   h.broadcastOperations.mockReset().mockResolvedValue({ id: 'tx1' });
+  h.openOutcome.mockReset().mockReturnValue(null);
+  h.successSeen.mockReset();
   h.unlockAccount.mockReset().mockResolvedValue({});
 });
 
@@ -360,6 +368,286 @@ describe('the signing account is visible', () => {
     expect(screen.getByText(/RC exhausted for alice/)).toBeInTheDocument();
   });
 
+  describe('when nobody knows whether a payment arrived', () => {
+    const settle = vi.fn();
+    beforeEach(() => {
+      h.splat = 'transfer';
+      h.search = { from: 'alice', to: 'bob', amount: '1.000 HIVE' };
+      settle.mockReset();
+      h.broadcastOperations.mockRejectedValueOnce(
+        new UnclearOutcome('f00dfeed', settle, {
+          cause: new RPCError({
+            code: -32003,
+            message: 'tapos exception:trx.ref_block_prefix',
+          }),
+        }),
+      );
+    });
+    let view: ReturnType<typeof render>;
+    const pay = async () => {
+      const user = userEvent.setup();
+      view = render(<Sign />);
+      await user.click(await screen.findByRole('button', { name: /approve/i }));
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(/not known yet/i);
+      expect(alert).not.toHaveTextContent(/was not broadcast/i);
+      expect(screen.getByRole('link', { name: /f00dfeed/ })).toHaveAttribute(
+        'href',
+        expect.stringContaining('f00dfeed'),
+      );
+      expect(screen.queryByRole('button', { name: /approve/i })).toBeNull();
+      return () =>
+        user.click(screen.getByRole('button', { name: /check again/i }));
+    };
+
+    it('shows what the node said, for who made the link', async () => {
+      await pay();
+      expect(screen.getByText(/trx.ref_block_prefix/)).toBeInTheDocument();
+    });
+
+    it('asks the chain, and says that it worked', async () => {
+      const checkAgain = await pay();
+      settle.mockResolvedValue('included');
+      await checkAgain();
+      expect(
+        await screen.findByText(/broadcast successfully/i),
+      ).toBeInTheDocument();
+      expect(h.broadcastOperations).toHaveBeenCalledOnce();
+      const [asked] = h.openOutcome.mock.calls[0];
+      expect(h.successSeen).toHaveBeenCalledWith(asked, 'f00dfeed');
+    });
+
+    it('names the site that it goes back to', async () => {
+      h.search = { ...h.search, redirect_uri: 'https://app.example/done' };
+      await pay();
+      expect(screen.getByText('app.example')).toBeVisible();
+    });
+
+    it('does not send it anew while that is open', async () => {
+      const checkAgain = await pay();
+      settle.mockResolvedValue('unknown');
+      await checkAgain();
+      await waitFor(() => expect(settle).toHaveBeenCalledOnce());
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        /Checked at .*\d.* not known yet/,
+      );
+      expect(screen.getByRole('alert')).toHaveTextContent(/not known yet/i);
+      await checkAgain();
+      await waitFor(() => expect(settle).toHaveBeenCalledTimes(2));
+      expect(h.broadcastOperations).toHaveBeenCalledOnce();
+    });
+
+    it('can be approved again once it is certain that it did not', async () => {
+      const checkAgain = await pay();
+      settle.mockResolvedValue('expired');
+      await checkAgain();
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(/was not broadcast/i);
+      expect(alert).toHaveTextContent(/expired. It did not go through/);
+      expect(h.broadcastOperations).toHaveBeenCalledOnce();
+      await userEvent.click(screen.getByRole('button', { name: /approve/i }));
+      await waitFor(() =>
+        expect(h.broadcastOperations).toHaveBeenCalledTimes(2),
+      );
+    });
+
+    it('asks once at a time, and goes back to the app with a late success', async () => {
+      h.search = { ...h.search, redirect_uri: 'https://app.example/done' };
+      const assign = vi.fn();
+      vi.stubGlobal('location', { ...window.location, assign });
+      const checkAgain = await pay();
+      let land = (_: string) => {};
+      settle.mockImplementation(
+        () =>
+          new Promise((r) => {
+            land = r;
+          }),
+      );
+      await checkAgain();
+      const button = screen.getByRole('button', { name: '…' });
+      expect(button).toBeDisabled();
+      await userEvent.click(button);
+      expect(settle).toHaveBeenCalledOnce();
+      expect(assign).not.toHaveBeenCalled();
+      land('included');
+      await waitFor(() =>
+        expect(assign).toHaveBeenCalledWith(
+          'https://app.example/done?id=f00dfeed',
+        ),
+      );
+      vi.unstubAllGlobals();
+    });
+
+    it('does not pull somebody who left back to the app', async () => {
+      h.search = { ...h.search, redirect_uri: 'https://app.example/done' };
+      const assign = vi.fn();
+      vi.stubGlobal('location', { ...window.location, assign });
+      const checkAgain = await pay();
+      let land = (_: string) => {};
+      settle.mockImplementation(
+        () =>
+          new Promise((r) => {
+            land = r;
+          }),
+      );
+      await checkAgain();
+      cleanup();
+      land('included');
+      await new Promise((r) => setTimeout(r, 20));
+      expect(assign).not.toHaveBeenCalled();
+      expect(h.successSeen).not.toHaveBeenCalled();
+      vi.unstubAllGlobals();
+    });
+
+    it('says that it expired also when another account was picked meanwhile', async () => {
+      const checkAgain = await pay();
+      let land = (_: string) => {};
+      settle.mockImplementation(
+        () =>
+          new Promise((r) => {
+            land = r;
+          }),
+      );
+      await checkAgain();
+      h.accounts = { selectedAccount: 'bob', unlocked: ['bob'] };
+      view.rerender(<Sign />);
+      land('expired');
+      expect(await screen.findByText(/It did not go through/)).toBeVisible();
+      h.accounts = { selectedAccount: 'alice', unlocked: ['alice'] };
+    });
+
+    it('does not show when it asked about an earlier one', async () => {
+      const checkAgain = await pay();
+      settle.mockResolvedValue('unknown');
+      await checkAgain();
+      expect(await screen.findByRole('status')).toHaveTextContent(/Checked at/);
+      settle.mockResolvedValue('expired');
+      await checkAgain();
+      h.broadcastOperations.mockRejectedValueOnce(
+        new UnclearOutcome('beefcafe', settle),
+      );
+      await userEvent.click(
+        await screen.findByRole('button', { name: /approve/i }),
+      );
+      expect(
+        await screen.findByRole('link', { name: /beefcafe/ }),
+      ).toBeVisible();
+      expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    });
+
+    it('is there again after a reload, instead of the request', async () => {
+      h.openOutcome.mockReturnValue(new UnclearOutcome('f00dfeed', settle));
+      render(<Sign />);
+      expect(screen.getByRole('alert')).toHaveTextContent(/not known yet/i);
+      expect(screen.queryByRole('button', { name: /approve/i })).toBeNull();
+      settle.mockResolvedValue('expired');
+      await userEvent.click(
+        screen.getByRole('button', { name: /check again/i }),
+      );
+      expect(
+        await screen.findByRole('button', { name: /approve/i }),
+      ).toBeEnabled();
+      expect(h.broadcastOperations).not.toHaveBeenCalled();
+    });
+
+    it('stays when another account is picked', async () => {
+      await pay();
+      h.accounts = { selectedAccount: 'bob', unlocked: ['bob'] };
+      view.rerender(<Sign />);
+      expect(screen.getByRole('alert')).toHaveTextContent(/not known yet/i);
+      expect(screen.queryByRole('button', { name: /approve/i })).toBeNull();
+      h.accounts = { selectedAccount: 'alice', unlocked: ['alice'] };
+    });
+  });
+
+  describe('what a link is remembered by', () => {
+    /** Asked about when the page opens, and passed on when it is approved. */
+    const kept = async (splat: string, search: Record<string, string>) => {
+      h.splat = splat;
+      h.search = search;
+      h.openOutcome.mockClear();
+      h.broadcastOperations.mockClear();
+      const { unmount } = render(<Sign />);
+      await userEvent.click(
+        screen.getByRole('button', { name: /approve|sign/i }),
+      );
+      await waitFor(() =>
+        expect(
+          h.broadcastOperations.mock.calls.length +
+            h.signOperations.mock.calls.length,
+        ).toBeGreaterThan(0),
+      );
+      unmount();
+      const passed = h.broadcastOperations.mock.calls[0]?.[4];
+      expect(h.openOutcome.mock.calls[0]?.[0]).toBe(passed);
+      return passed;
+    };
+    const pay = { to: 'bob', amount: '1.000 HIVE', memo: 'order 7' };
+
+    it('is what it asks for, whatever the way back and the order', async () => {
+      const first = await kept('transfer', pay);
+      // Nobody can read the memo in it.
+      expect(first).toMatch(/^[0-9a-f]{64}$/);
+      expect(
+        await kept('transfer', {
+          redirect_uri: 'https://shop.example/done?try=2',
+          memo: 'order 7',
+          amount: '1.000 HIVE',
+          to: 'bob',
+        }),
+      ).toBe(first);
+      expect(await kept('transfer', { ...pay, memo: 'order 8' })).not.toBe(
+        first,
+      );
+      expect(await kept('transfer', { ...pay, s: 'alice' })).not.toBe(first);
+    });
+
+    it('does not follow the rate of HP', async () => {
+      const power = { delegatee: 'bob', vesting_shares: '10.000 HP' };
+      h.vests = { rate: 0.0005, ready: true };
+      const first = await kept('delegateVestingShares', power);
+      h.vests = { rate: 0.0006, ready: true };
+      expect(await kept('delegateVestingShares', power)).toBe(first);
+      expect(first).toMatch(/^[0-9a-f]{64}$/);
+      expect(
+        await kept('delegateVestingShares', {
+          ...power,
+          vesting_shares: '10.000000 VESTS',
+        }),
+      ).not.toBe(first);
+    });
+
+    it('tells which of its amounts is in HP', async () => {
+      const { encodeOps } = await import('@/lib/hive-uri');
+      const both = (bob: string, carol: string) => {
+        const to = (delegatee: string, vesting_shares: string) => [
+          'delegate_vesting_shares',
+          { delegator: '__signer', delegatee, vesting_shares },
+        ];
+        const uri = encodeOps([to('bob', bob), to('carol', carol)] as never);
+        return kept(uri.replace('hive://sign/', ''), {});
+      };
+      const first = await both('10 HP', '20 VESTS');
+      expect(first).toMatch(/^[0-9a-f]{64}$/);
+      expect(await both('10 VESTS', '20 HP')).not.toBe(first);
+      expect(await both('10 HP', '20 VESTS')).toBe(first);
+    });
+
+    it('is nothing for a signature alone, or a transaction that keeps its id', async () => {
+      expect(await kept('transfer', { ...pay, nb: '' })).toBeUndefined();
+      const { encodeTx } = await import('@/lib/hive-uri');
+      const uri = encodeTx({
+        ref_block_num: 1,
+        ref_block_prefix: 2,
+        expiration: '2026-12-24T13:00:00',
+        extensions: [],
+        operations: [['transfer', { from: 'alice', ...pay }]],
+      } as never);
+      expect(await kept(uri.replace('hive://sign/', ''), {})).toBeUndefined();
+      expect(h.broadcastOperations).toHaveBeenCalledOnce();
+    });
+  });
+
   it('names nobody when no account is selected', async () => {
     h.splat = 'transfer';
     h.search = { from: 'alice', to: 'bob', amount: '1.000 HIVE' };
@@ -466,6 +754,59 @@ describe('the request survives import and unlock', () => {
     land();
     await new Promise((r) => setTimeout(r, 20));
     expect(assign).not.toHaveBeenCalled();
+    // Back on the link, it says so instead of asking for it again.
+    expect(h.successSeen).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('a success is seen when it is on the screen, not in a tab behind others', async () => {
+    let isHidden = true;
+    const hidden = vi
+      .spyOn(document, 'hidden', 'get')
+      .mockImplementation(() => isHidden);
+    render(<Sign />);
+    await userEvent.click(screen.getByRole('button', { name: /approve/i }));
+    await screen.findByText(/broadcast successfully/i);
+    expect(h.successSeen).not.toHaveBeenCalled();
+    isHidden = false;
+    document.dispatchEvent(new Event('visibilitychange'));
+    const asked = h.broadcastOperations.mock.calls[0][4];
+    expect(asked).toMatch(/^[0-9a-f]{64}$/);
+    expect(h.successSeen).toHaveBeenCalledWith(asked, 'tx1');
+    hidden.mockRestore();
+  });
+
+  it('a success is seen by the app that the user goes back to', async () => {
+    h.search = { ...h.search, redirect_uri: 'https://app.example/done' };
+    const assign = vi.fn(() => expect(h.successSeen).toHaveBeenCalled());
+    vi.stubGlobal('location', { ...window.location, assign });
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    render(<Sign />);
+    await userEvent.click(screen.getByRole('button', { name: /approve/i }));
+    await waitFor(() => expect(assign).toHaveBeenCalled());
+    hidden.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
+  it('stays a success when the way back to the app does not work', async () => {
+    h.search = { ...h.search, redirect_uri: 'https://app.example/done' };
+    vi.stubGlobal('location', {
+      ...window.location,
+      assign: () => {
+        throw new Error('refused');
+      },
+    });
+    const thrown = vi.fn((e: PromiseRejectionEvent | Error) => e);
+    process.on('unhandledRejection', thrown);
+    render(<Sign />);
+    await userEvent.click(screen.getByRole('button', { name: /approve/i }));
+    expect(
+      await screen.findByText(/broadcast successfully/i),
+    ).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText(/was not broadcast/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: /approve/i })).toBeNull();
+    process.off('unhandledRejection', thrown);
     vi.unstubAllGlobals();
   });
 

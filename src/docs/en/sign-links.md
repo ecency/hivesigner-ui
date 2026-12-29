@@ -27,7 +27,7 @@ An encoded link carries the operations as JSON, encoded in base64url. It uses th
 
 For `op` and `ops`, Hivesigner builds the transaction around the operations. It fills in the reference block and the expiration.
 
-For `tx`, Hivesigner keeps the transaction's own `ref_block_num`, `ref_block_prefix` and `expiration`. It also keeps the signatures the transaction already carries. This lets several accounts sign one transaction in turn, for an account that several people control. Hivesigner refuses a transaction whose `extensions` list is not empty.
+For `tx`, Hivesigner keeps the transaction's own `ref_block_num`, `ref_block_prefix` and `expiration`. It also keeps the signatures the transaction already carries. This lets several accounts sign one transaction in turn, for an account that several people control. Hivesigner refuses a transaction whose `extensions` list is not empty. It also refuses to send one that expires more than 24 hours from now.
 
 > **Note:** Hivesigner normalizes some values before it signs, such as amounts and fields left at their defaults. The signed transaction can then have a different id than the one you built. Read the id from the callback.
 
@@ -53,7 +53,7 @@ A legacy link holds one operation. Use an encoded link for more than one.
 These rules apply to every form:
 
 - **Defaults.** A field you leave out takes its default. The account that acts (`voter`, `from`, `owner` and similar fields) defaults to the account that signs. A vote's `weight` defaults to `10000` (100%).
-- **Amounts** are a number and a symbol: `1.000 HIVE`, `0.500 HBD` or `100.000000 VESTS`. Hivesigner writes HIVE and HBD with 3 decimals and VESTS with 6.
+- **Amounts** are a number and a symbol: `1.000 HIVE`, `0.500 HBD` or `100.000000 VESTS`. Hivesigner writes HIVE and HBD with 3 decimals and VESTS with 6. Use a point for the decimals and no thousands separators. An amount written in any other way, such as `1,000.000 HIVE`, is refused.
 - **Hive Power.** A field that takes VESTS also accepts an amount in HP, such as `100 HP`. Hivesigner converts it to VESTS at the current rate before the user can approve.
 - **`__signer`** anywhere in a value becomes the name of the account that signs. For example, a follow `custom_json` can name `__signer` as the follower inside its `json`.
 - **Integers** must be whole numbers inside the range the chain accepts, such as `-10000` to `10000` for a vote's `weight`.
@@ -71,7 +71,7 @@ Add these to the query string of any sign link:
 | `nb` | Sign only. Hivesigner signs the transaction without broadcasting it. Put `{{sig}}` in the callback to receive the signature (see [Callback placeholders](#callback-placeholders)). Any value works, even an empty one (`nb=`). |
 | `s` | The account that must sign. When another account is selected, Hivesigner asks the user to switch to this one. It does not sign with any other account. |
 
-Use an `https://` callback. Hivesigner ignores a callback that is not an `http` or `https` URL and then stays on its own result screen.
+Use an `https://` callback. Hivesigner ignores a callback that is not an `http` or `https` URL, or that has a placeholder in its host name. It then stays on its own result screen.
 
 Hivesigner chooses the key from the operations. There is no parameter to choose it: Hivesigner ignores `authority` (and the `a` parameter of `hive-uri`) on sign links. See [Which key a link needs](#which-key).
 

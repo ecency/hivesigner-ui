@@ -136,14 +136,14 @@ Hive のノードがトランザクションを受け付けた時点で API が�
 | `comment` | `author` |
 | `delete_comment` | `author` |
 | `comment_options` | `author` |
-| `custom_json` | `required_posting_auths` の最初のアカウント |
+| `custom_json` | `required_posting_auths` の唯一のアカウント |
 | `claim_reward_balance` | `account` |
 | `account_update2` | `account` |
 
 - **それ以外の操作**は `invalid_scope` で拒否されます。`login` トークンではどの操作も許されません。
 - **他のアカウントのための操作**は `unauthorized_client` で拒否されます。トークンは自分の利用者のためにしかブロードキャストしません。
 - **`account_update2`** で変更できるのはアカウントのメタデータだけです。`owner`、`active`、`posting` のフィールドを含む操作は `unauthorized_client` で拒否されます。
-- **`custom_json`**: `required_auths` は空にしてください。API は投稿権限で署名するため、アクティブ権限が必要な操作はネットワークで失敗します。
+- **`custom_json`**: `required_auths` は空にしてください。API は投稿権限で署名するため、そこにアカウントを指定した操作は `unauthorized_client` で拒否されます。
 
 送金などウォレットの操作には利用者のアクティブキーが必要です。それらは[署名リンク](/docs/sign-links)として送ってください。
 

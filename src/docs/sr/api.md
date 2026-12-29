@@ -136,14 +136,14 @@ Token za objavljivanje dopušta API-ju da emituje ove operacije i nijednu drugu.
 | `comment` | `author` |
 | `delete_comment` | `author` |
 | `comment_options` | `author` |
-| `custom_json` | Prvi nalog u `required_posting_auths` |
+| `custom_json` | Jedini nalog u `required_posting_auths` |
 | `claim_reward_balance` | `account` |
 | `account_update2` | `account` |
 
 - **Svaka druga operacija** biva odbijena uz `invalid_scope`. Token `login` ne dopušta nijednu operaciju.
 - **Operacija za drugi nalog** biva odbijena uz `unauthorized_client`. Token emituje samo u ime svoje osobe.
 - **`account_update2`** može da menja samo metapodatke naloga. Operacija sa poljem `owner`, `active` ili `posting` biva odbijena uz `unauthorized_client`.
-- **`custom_json`**: ostavite `required_auths` praznim. API potpisuje ovlašćenjem za objavljivanje, pa operacija kojoj treba aktivno ovlašćenje ne prolazi u mreži.
+- **`custom_json`**: ostavite `required_auths` praznim. API potpisuje ovlašćenjem za objavljivanje, pa se operacija koja tu navodi nalog odbija sa `unauthorized_client`.
 
 Prenosima i drugim operacijama sa novčanikom treba aktivni ključ osobe. Njih šaljite kao [veze za potpis](/docs/sign-links).
 

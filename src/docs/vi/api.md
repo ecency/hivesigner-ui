@@ -136,14 +136,14 @@ Một token posting chỉ cho phép API phát các thao tác sau và không gì 
 | `comment` | `author` |
 | `delete_comment` | `author` |
 | `comment_options` | `author` |
-| `custom_json` | Tài khoản đầu tiên trong `required_posting_auths` |
+| `custom_json` | Tài khoản duy nhất trong `required_posting_auths` |
 | `claim_reward_balance` | `account` |
 | `account_update2` | `account` |
 
 - **Bất kỳ thao tác nào khác** bị từ chối với `invalid_scope`. Token `login` không cho phép thao tác nào cả.
 - **Thao tác cho tài khoản khác** bị từ chối với `unauthorized_client`. Một token chỉ phát giao dịch cho chính người dùng của nó.
 - **`account_update2`** chỉ có thể đổi dữ liệu hồ sơ của tài khoản. Thao tác có trường `owner`, `active` hoặc `posting` bị từ chối với `unauthorized_client`.
-- **`custom_json`**: hãy để `required_auths` rỗng. API ký bằng quyền posting, nên thao tác cần quyền active sẽ thất bại trên mạng.
+- **`custom_json`**: hãy để `required_auths` rỗng. API ký bằng quyền posting, nên thao tác nêu tên một tài khoản ở đó sẽ bị từ chối với `unauthorized_client`.
 
 Chuyển khoản và các thao tác ví khác cần khóa active của người dùng. Hãy gửi chúng dưới dạng [liên kết ký](/docs/sign-links).
 

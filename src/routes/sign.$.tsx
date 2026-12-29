@@ -1,3 +1,5 @@
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
@@ -33,8 +35,11 @@ import { vestsToSpKey } from '@/lib/query-keys';
 import {
   type BroadcastOutcome,
   broadcastOperations,
+  openOutcome,
   resolveSigner,
   signOperations,
+  successSeen,
+  UnclearOutcome,
 } from '@/lib/sign-tx';
 import { useAccounts } from '@/lib/use-accounts';
 import { useLeaveLatch } from '@/lib/use-leave-latch';
@@ -158,8 +163,46 @@ function redirectToCallback(callback: string, outcome: BroadcastOutcome): void {
   window.location.assign(url);
 }
 
+function TransactionLink({ id }: { id: string }) {
+  return (
+    // This is the one thing on the success screen a user wants to act on, and
+    // with no class it inherited body colour and no underline, so it read as
+    // plain text.
+    <a
+      href={`https://hivexplorer.com/tx/${id}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`${link} ${mono}`}
+    >
+      <span translate="no">{id.slice(0, 12)}</span>
+      <span aria-hidden="true"> &#8599;</span>
+    </a>
+  );
+}
+
+/**
+ * What a link asks for, whatever its way back is: by this it is known again after
+ * a reload. An amount in HP follows the rate of the moment, so it is read at two
+ * fixed rates instead: only an amount in HP differs between them, one in VESTS does
+ * not. Nothing for what is only signed, and for a prepared transaction: that keeps
+ * its id. As a digest, as it stays in the browser for a while: a memo is nobody
+ * else's business.
+ */
+function askedFor(
+  splat: string,
+  search: Record<string, string>,
+): string | undefined {
+  const request = parseSignRequest(splat, search, 1);
+  if (!request || request.noBroadcast || request.preservedTx) return undefined;
+  const { signer, operations } = request;
+  const atTwice = parseSignRequest(splat, search, 2)?.operations;
+  return bytesToHex(
+    sha256(utf8ToBytes(JSON.stringify([signer, operations, atTwice]))),
+  );
+}
+
 function Sign() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { _splat } = Route.useParams();
   const search = Route.useSearch();
   const vestsToSp = useVestsToSp();
@@ -169,7 +212,15 @@ function Sign() {
     'idle',
   );
   const [outcome, setOutcome] = useState<BroadcastOutcome | null>(null);
+  // Not on the way to another page when it went through.
+  const [isStaying, setIsStaying] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  // Sent, now or before a reload, and nobody knows whether it arrived.
+  const [unclear, setUnclear] = useState(() =>
+    openOutcome(askedFor(_splat ?? '', search)),
+  );
+  const [isChecking, setIsChecking] = useState(false);
+  const [checkedAt, setCheckedAt] = useState('');
   // The account a failure was for. Another one picked in place (#146) does
   // not inherit it: the screen stays mounted through a switch.
   const [failedFor, setFailedFor] = useState<string | null>(null);
@@ -177,6 +228,18 @@ function Sign() {
   // user switched account or went elsewhere; it must not act, or pull them
   // to the callback, then.
   const leave = useLeaveLatch();
+
+  // Shown in a tab that nobody looks at, a success is not seen yet.
+  useEffect(() => {
+    if (!outcome || !isStaying) return;
+    const see = () => {
+      if (!document.hidden)
+        successSeen(askedFor(_splat ?? '', search), outcome.id);
+    };
+    see();
+    document.addEventListener('visibilitychange', see);
+    return () => document.removeEventListener('visibilitychange', see);
+  }, [outcome, isStaying, _splat, search]);
 
   const request = parseSignRequest(_splat ?? '', search, vestsToSp.rate);
 
@@ -240,6 +303,7 @@ function Sign() {
     if (!selectedAccount || !signingKey || rateBlocked || signerMismatch)
       return;
     setStatus('signing');
+    let result: BroadcastOutcome;
     try {
       // A no_broadcast request only wants a signature; never broadcast it.
       // preservedTx keeps a pre-built /sign/tx transaction's ref-block fields and
@@ -247,7 +311,7 @@ function Sign() {
       // displayOps is the exact array the cards above rendered, already resolved
       // with the same resolver the signer uses (resolving again is a no-op), so
       // what is signed is literally what was shown.
-      const result = req.noBroadcast
+      result = req.noBroadcast
         ? await signOperations(
             displayOps,
             signingKey,
@@ -259,18 +323,53 @@ function Sign() {
             signingKey,
             selectedAccount,
             req.preservedTx,
+            askedFor(_splat ?? '', search),
           );
-      setOutcome(result);
-      setStatus('done');
-      if (req.callback && !left()) redirectToCallback(req.callback, result);
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : String(e));
       setFailedFor(selectedAccount);
-      setStatus('error');
+      setCheckedAt('');
+      if (e instanceof UnclearOutcome) setUnclear(e);
+      else fail(e instanceof Error ? e.message : String(e));
+      return;
+    }
+    // Out of the try: nothing that goes wrong after this makes it a failure.
+    succeed(result, left);
+  }
+
+  function succeed(result: BroadcastOutcome, left: () => boolean) {
+    setOutcome(result);
+    setIsStaying(!left());
+    setStatus('done');
+    if (!req.callback || left()) return;
+    // The app takes over from here.
+    successSeen(askedFor(_splat ?? '', search), result.id);
+    redirectToCallback(req.callback, result);
+  }
+
+  function fail(message: string) {
+    setErrorMsg(message);
+    setStatus('error');
+  }
+
+  async function checkAgain(open: UnclearOutcome) {
+    const left = leave.mark();
+    setIsChecking(true);
+    const settled = await open.settle();
+    setIsChecking(false);
+    if (settled === 'unknown') {
+      setCheckedAt(new Date().toLocaleTimeString(i18n.language));
+      return;
+    }
+    setUnclear(null);
+    if (settled === 'included') succeed({ id: open.id }, left);
+    else {
+      // Whichever account is selected by now.
+      setFailedFor(null);
+      fail(t('sign.expired'));
     }
   }
 
-  // Both screens below are a <section>. Keyed apart, React builds the success
+  // The screens below are each a <section>. Keyed apart, React builds the next
   // screen fresh instead of reworking the confirm screen's children into it,
   // which removed text a page translator had already replaced and crashed.
   if (status === 'done' && outcome) {
@@ -288,21 +387,46 @@ function Sign() {
           </div>
         ) : (
           <div className={`${card} text-sm`}>
-            {t('sign.transaction_id')}:{' '}
-            {/* This is the one thing on the success screen a user wants to act
-                on, and with no class it inherited body colour and no underline,
-                so it read as plain text. */}
-            <a
-              href={`https://hivexplorer.com/tx/${outcome.id}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`${link} ${mono}`}
-            >
-              <span translate="no">{outcome.id.slice(0, 12)}</span>
-              <span aria-hidden="true"> &#8599;</span>
-            </a>
+            {t('sign.transaction_id')}: <TransactionLink id={outcome.id} />
           </div>
         )}
+      </section>
+    );
+  }
+
+  // Instead of the request: approving it here would send a second transaction
+  // beside one that may be on chain, whichever account is selected by now.
+  if (unclear) {
+    return (
+      <section key="unclear" className={page}>
+        <div role="alert" className={alertWarn}>
+          <div className="font-semibold">{t('sign.unclear_title')}</div>
+          <div className="mt-1">{t('sign.unclear_hint')}</div>
+        </div>
+        {host && (
+          <div className={alertWarn}>
+            <Sentence k="sign.going_redirect_to" values={{ host }} bold />
+          </div>
+        )}
+        <div className={`${card} text-sm`}>
+          {t('sign.transaction_id')}: <TransactionLink id={unclear.id} />
+          {unclear.answer && (
+            <div className="mt-1 break-words" translate="no">
+              {`${t('sign.error_message')}: ${unclear.answer}`}
+            </div>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => checkAgain(unclear)}
+          disabled={isChecking}
+          className={btnPrimary}
+        >
+          {isChecking ? '…' : t('sign.check_again')}
+        </button>
+        <output className="block text-sm text-muted">
+          {checkedAt && t('sign.still_unclear', { time: checkedAt })}
+        </output>
       </section>
     );
   }
@@ -456,7 +580,7 @@ function Sign() {
         </pre>
       </details>
 
-      {status === 'error' && failedFor === selectedAccount && (
+      {status === 'error' && [null, selectedAccount].includes(failedFor) && (
         <div role="alert" className={alertError}>
           <div className="font-semibold">{t('sign.failure_title')}</div>
           <div className="mt-1">{`${t('sign.error_message')}: ${errorMsg}`}</div>

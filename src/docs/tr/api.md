@@ -136,14 +136,14 @@ Bir gönderi token'ı API'nin yalnızca şu operasyonları yayınlamasına izin 
 | `comment` | `author` |
 | `delete_comment` | `author` |
 | `comment_options` | `author` |
-| `custom_json` | `required_posting_auths` içindeki ilk hesap |
+| `custom_json` | `required_posting_auths` içindeki tek hesap |
 | `claim_reward_balance` | `account` |
 | `account_update2` | `account` |
 
 - **Başka bir operasyon** `invalid_scope` ile reddedilir. Bir `login` token'ı hiçbir operasyona izin vermez.
 - **Başka bir hesap için bir operasyon** `unauthorized_client` ile reddedilir. Bir token yalnızca kendi kullanıcısı adına yayın yapar.
 - **`account_update2`** yalnızca hesabın profil verisini değiştirebilir. `owner`, `active` ya da `posting` alanı taşıyan bir operasyon `unauthorized_client` ile reddedilir.
-- **`custom_json`**: `required_auths` alanını boş bırakın. API gönderi yetkisiyle imzalar, bu yüzden aktif yetki gerektiren bir operasyon ağda başarısız olur.
+- **`custom_json`**: `required_auths` alanını boş bırakın. API gönderi yetkisiyle imzalar, bu yüzden orada bir hesap belirten operasyon `unauthorized_client` ile reddedilir.
 
 Transferler ve diğer cüzdan operasyonları kullanıcının aktif anahtarını gerektirir. Bunları bunun yerine [imza bağlantısı](/docs/sign-links) olarak gönderin.
 

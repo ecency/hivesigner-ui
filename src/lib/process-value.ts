@@ -12,6 +12,12 @@
 // the type the chain will serialize.
 import type { OperationField } from './operations';
 
+// Some callers encode the space twice, and it arrives as `+` or `%20`.
+const AMOUNT =
+  /^(\d+(?:\.\d*)?|\.\d+)(?:\s|\+|%20)*(HIVE|HBD|VESTS|HP|STEEM|SBD)$/;
+/** Links written before 2020 use these. */
+const OLD_NAMES: Record<string, string> = { STEEM: 'HIVE', SBD: 'HBD' };
+
 /**
  * The integer range each int field is SERIALIZED into. The SDK's serializer
  * wraps rather than throws, so a value outside its type came back on chain as
@@ -102,6 +108,42 @@ function toArray(value: unknown, fieldName?: string): unknown[] {
   throw new Error('expected a list');
 }
 
+/**
+ * The whole text, or nothing: "1,000.000 HIVE" was read as 1 HIVE and
+ * "12.000 WHIVE" as 12 HIVE. A part of an amount is another amount.
+ */
+function toAmount(value: unknown, vestsToSP: number): string {
+  const s = String(value).trim();
+  const [, number, unit] = AMOUNT.exec(s) ?? [];
+  if (!number) throw new Error(`not an amount: ${s}`);
+  const isVests = unit === 'VESTS' || unit === 'HP';
+  const n = unit === 'HP' ? Number(number) / vestsToSP : Number(number);
+  const digits = isVests ? 6 : 3;
+  // The chain counts in 64 bits. The serializer drops the rest, so the user
+  // would sign another amount than the one on the screen.
+  if (n * 10 ** digits >= 2 ** 63) throw new Error(`not an amount: ${s}`);
+  return `${n.toFixed(digits)} ${isVests ? 'VESTS' : (OLD_NAMES[unit] ?? unit)}`;
+}
+
+/** The amounts inside `object` fields: exchange_rate, and props of a witness. */
+const INNER_AMOUNTS = ['base', 'quote', 'account_creation_fee'];
+
+function withInnerAmounts(value: Record<string, unknown>, vestsToSP: number) {
+  const object = { ...value };
+  for (const key of INNER_AMOUNTS) {
+    if (!(key in object)) continue;
+    if (/HP\s*$/.test(String(object[key])))
+      throw new Error(`not an amount here: ${object[key]}`);
+    object[key] = toAmount(object[key], vestsToSP);
+  }
+  if (isPlainObject(object.hbd_exchange_rate))
+    object.hbd_exchange_rate = withInnerAmounts(
+      object.hbd_exchange_rate,
+      vestsToSP,
+    );
+  return object;
+}
+
 /** An `object` field: a plain object, or JSON text that parses to one. */
 function toObject(value: unknown): Record<string, unknown> {
   if (isPlainObject(value)) return value;
@@ -158,19 +200,8 @@ export function processValue(
   if (realValue === undefined || realValue === null) return realValue;
 
   switch (type) {
-    case 'amount': {
-      const s = String(realValue);
-      const n = Number.parseFloat(s);
-      // "abc HIVE" parsed to NaN and the screen read "Send NaN HIVE" over an
-      // enabled Approve; the serializer would have refused it, but the screen
-      // is the contract. Refuse here.
-      if (!Number.isFinite(n)) throw new Error(`not an amount: ${s}`);
-      if (s.includes('VESTS')) return `${n.toFixed(6)} VESTS`;
-      if (s.includes('HP')) return `${(n / vestsToSP).toFixed(6)} VESTS`;
-      if (s.includes('HIVE')) return `${n.toFixed(3)} HIVE`;
-      if (s.includes('HBD')) return `${n.toFixed(3)} HBD`;
-      return s;
-    }
+    case 'amount':
+      return toAmount(realValue, vestsToSP);
     case 'int':
       return toInt(realValue, fieldName);
     case 'bool': {
@@ -190,7 +221,7 @@ export function processValue(
     case 'array':
       return toArray(realValue, fieldName);
     case 'object':
-      return toObject(realValue);
+      return withInnerAmounts(toObject(realValue), vestsToSP);
     case 'json':
       return toJsonText(realValue);
     case 'account':

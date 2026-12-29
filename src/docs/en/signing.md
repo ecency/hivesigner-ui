@@ -72,6 +72,8 @@ The account row above the button says "Signing as" with the account that signs. 
 
 If the network rejects the transaction, you see "Your transaction was not broadcast" with the "Error message" the network gave. You can try again.
 
+If no clear answer comes back from the network, you see "It is not known yet whether your transaction went through". Do not start the request again from the app. Select **Check again**: Hivesigner asks the network about the transaction and shows whether it went through. It never sends it a second time. The same screen is there when you reload the page or open the same request again, also when you left before you saw the result. Only a request with a complete transaction in its link shows **Approve** again: it can go through once, however often you approve it. If the screen names a site, Hivesigner sends you there once the transaction went through.
+
 ## The site you return to {#return-site}
 
 When the request names a site to return to, a notice at the top says "You will be redirected to HOST." After you approve, Hivesigner sends you there. Check that HOST is the site you came from.

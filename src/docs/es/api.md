@@ -136,14 +136,14 @@ Un token de publicación permite a la API transmitir estas operaciones y ninguna
 | `comment` | `author` |
 | `delete_comment` | `author` |
 | `comment_options` | `author` |
-| `custom_json` | La primera cuenta de `required_posting_auths` |
+| `custom_json` | La única cuenta de `required_posting_auths` |
 | `claim_reward_balance` | `account` |
 | `account_update2` | `account` |
 
 - **Cualquier otra operación** se rechaza con `invalid_scope`. Un token `login` no permite ninguna operación.
 - **Una operación para otra cuenta** se rechaza con `unauthorized_client`. Un token solo transmite por su propia persona.
 - **`account_update2`** solo puede cambiar los metadatos de la cuenta. Una operación con un campo `owner`, `active` o `posting` se rechaza con `unauthorized_client`.
-- **`custom_json`**: deja `required_auths` vacío. La API firma con autoridad de publicación, así que una operación que necesite autoridad activa falla en la red.
+- **`custom_json`**: deja `required_auths` vacío. La API firma con autoridad de publicación, así que una operación que indique ahí una cuenta se rechaza con `unauthorized_client`.
 
 Las transferencias y otras operaciones de monedero necesitan la clave activa de la persona. Envíalas como [enlaces de firma](/docs/sign-links) en su lugar.
 

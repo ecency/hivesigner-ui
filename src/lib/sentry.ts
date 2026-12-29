@@ -176,6 +176,20 @@ export function sanitizeEvent(event: SentryEvent): SentryEvent {
   return scrubbed;
 }
 
+/**
+ * A wallet extension that failed in our page: they reject with an object of
+ * their own, `{ code, message }`. This app throws nothing like that, nor does the SDK.
+ */
+export function isOfExtension(event: SentryEvent): boolean {
+  const thrown = event.extra?.__serialized__;
+  return (
+    !!thrown &&
+    typeof thrown === 'object' &&
+    'code' in thrown &&
+    'message' in thrown
+  );
+}
+
 /** Drop the noisy/leaky breadcrumb kinds; strip URLs on the rest. */
 export function sanitizeBreadcrumb(
   crumb: SentryBreadcrumb,
@@ -379,6 +393,7 @@ export function initErrorReporting(): void {
     beforeSend(event) {
       // A throw here DROPS the event silently, so never let one escape.
       try {
+        if (isOfExtension(event)) return null;
         return attachClientContext(sanitizeEvent(event), clientFacts());
       } catch {
         return null;

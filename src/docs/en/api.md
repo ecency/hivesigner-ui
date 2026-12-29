@@ -136,14 +136,14 @@ A posting token lets the API broadcast these operations and no others. In each o
 | `comment` | `author` |
 | `delete_comment` | `author` |
 | `comment_options` | `author` |
-| `custom_json` | The first account in `required_posting_auths` |
+| `custom_json` | The only account in `required_posting_auths` |
 | `claim_reward_balance` | `account` |
 | `account_update2` | `account` |
 
 - **Another operation** is refused with `invalid_scope`. A `login` token allows no operation at all.
 - **An operation for another account** is refused with `unauthorized_client`. A token only ever broadcasts for its own user.
 - **`account_update2`** can change the account's metadata only. An operation with an `owner`, `active` or `posting` field is refused with `unauthorized_client`.
-- **`custom_json`**: leave `required_auths` empty. The API signs with posting authority, so an operation that needs active authority fails on the network.
+- **`custom_json`**: leave `required_auths` empty. The API signs with posting authority, so an operation that names an account there is refused with `unauthorized_client`.
 
 Transfers and other wallet operations need the user's active key. Send them as [sign links](/docs/sign-links) instead.
 

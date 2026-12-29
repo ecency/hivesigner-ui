@@ -136,14 +136,14 @@ API ตอบทันทีที่โหนด Hive รับธุรกร�
 | `comment` | `author` |
 | `delete_comment` | `author` |
 | `comment_options` | `author` |
-| `custom_json` | บัญชีแรกใน `required_posting_auths` |
+| `custom_json` | บัญชีเดียวใน `required_posting_auths` |
 | `claim_reward_balance` | `account` |
 | `account_update2` | `account` |
 
 - **การดำเนินการอื่นใด** ถูกปฏิเสธด้วย `invalid_scope` และโทเค็น `login` ไม่อนุญาตการดำเนินการใดเลย
 - **การดำเนินการเพื่อบัญชีอื่น** ถูกปฏิเสธด้วย `unauthorized_client` โทเค็นกระจายได้เฉพาะแทนผู้ใช้ของตนเท่านั้น
 - **`account_update2`** เปลี่ยนได้เพียงเมตะดาต้าของบัญชี การดำเนินการที่มีฟิลด์ `owner`, `active` หรือ `posting` จะถูกปฏิเสธด้วย `unauthorized_client`
-- **`custom_json`**: ให้ปล่อย `required_auths` ว่างไว้ API ลงนามด้วยสิทธิ์ posting การดำเนินการที่ต้องใช้สิทธิ์ active จึงล้มเหลวบนเครือข่าย
+- **`custom_json`**: ให้ปล่อย `required_auths` ว่างไว้ API ลงนามด้วยสิทธิ์ posting การดำเนินการที่ระบุบัญชีไว้ตรงนั้นจึงถูกปฏิเสธด้วย `unauthorized_client`
 
 การโอนและการดำเนินการกระเป๋าเงินอื่น ๆ ต้องใช้คีย์ active ของผู้ใช้ ให้ส่งเป็น [ลิงก์ลงนาม](/docs/sign-links) แทน
 

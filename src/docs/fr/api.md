@@ -136,14 +136,14 @@ Un jeton de publication laisse l’API diffuser ces opérations et aucune autre.
 | `comment` | `author` |
 | `delete_comment` | `author` |
 | `comment_options` | `author` |
-| `custom_json` | Le premier compte de `required_posting_auths` |
+| `custom_json` | Le seul compte de `required_posting_auths` |
 | `claim_reward_balance` | `account` |
 | `account_update2` | `account` |
 
 - **Toute autre opération** est refusée avec `invalid_scope`. Un jeton `login` n’autorise aucune opération.
 - **Une opération pour un autre compte** est refusée avec `unauthorized_client`. Un jeton ne diffuse jamais que pour sa propre personne.
 - **`account_update2`** ne peut changer que les métadonnées du compte. Une opération avec un champ `owner`, `active` ou `posting` est refusée avec `unauthorized_client`.
-- **`custom_json`** : laissez `required_auths` vide. L’API signe avec l’autorité de publication, une opération qui nécessite l’autorité active échoue donc sur le réseau.
+- **`custom_json`** : laissez `required_auths` vide. L’API signe avec l’autorité de publication, une opération qui y nomme un compte est donc refusée avec `unauthorized_client`.
 
 Les transferts et les autres opérations de portefeuille nécessitent la clé active de la personne. Envoyez-les plutôt sous forme de [liens de signature](/docs/sign-links).
 

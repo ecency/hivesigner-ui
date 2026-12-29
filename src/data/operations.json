@@ -253,7 +253,7 @@
         }
       },
       "fee": {
-        "type": "string",
+        "type": "amount",
         "defaultValue": "0.000 HIVE"
       }
     }

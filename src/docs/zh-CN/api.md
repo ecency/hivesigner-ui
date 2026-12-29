@@ -136,14 +136,14 @@ curl -X POST https://hivesigner.com/api/broadcast \
 | `comment` | `author` |
 | `delete_comment` | `author` |
 | `comment_options` | `author` |
-| `custom_json` | `required_posting_auths` 中的第一个账户 |
+| `custom_json` | `required_posting_auths` 中的唯一账户 |
 | `claim_reward_balance` | `account` |
 | `account_update2` | `account` |
 
 - **任何其他操作**都会被以 `invalid_scope` 拒绝。`login` 令牌不允许任何操作。
 - **为别的账户执行的操作**会被以 `unauthorized_client` 拒绝。令牌只会替它自己的用户广播。
 - **`account_update2`** 只能更改账户的元数据。带有 `owner`、`active` 或 `posting` 字段的操作会被以 `unauthorized_client` 拒绝。
-- **`custom_json`**：请把 `required_auths` 留空。API 用发布权限签名，所以需要活动权限的操作会在网络上失败。
+- **`custom_json`**：请把 `required_auths` 留空。API 用发布权限签名，所以在其中写有账户的操作会被拒绝，并返回 `unauthorized_client`。
 
 转账和其他钱包操作需要用户的活动密钥。请改用[签名链接](/docs/sign-links)发送它们。
 
